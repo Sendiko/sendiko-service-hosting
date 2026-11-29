@@ -410,7 +410,7 @@ export default function AccountPage() {
                     )}
                   </div>
                   {proj.billings && proj.billings.length > 0 && (
-                    <div style={{ fontSize: "10px", color: "var(--muted)", borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
+                    <div style={{ fontSize: "12px", color: "var(--muted)", borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
                       {isId ? "Pembayaran terakhir: " : "Latest payment: "}Rp {new Intl.NumberFormat("id-ID").format(proj.billings[0].amount)} ({proj.billings[0].paymentMethod}) {isId ? "pada" : "on"} {proj.billings[0].date.slice(0, 10)}
                     </div>
                   )}
@@ -419,7 +419,6 @@ export default function AccountPage() {
             </div>
           ) : (
             <div className="account-empty-state">
-              <span className="service-icon" style={{ fontSize: "28px", color: "var(--indigo)" }}>⚡</span>
               <h3>{isId ? "Belum ada deployment hosting aktif" : "No active hosting deployments yet"}</h3>
               <p>
                 {isId
@@ -427,12 +426,12 @@ export default function AccountPage() {
                   : "Have a repository ready for your presentation or class assignment? Reach out via WhatsApp with your code repository and target deadline to get your custom live URL."}
               </p>
               <a
-                className="button button-small"
+                className="admin-secondary-button"
                 href="https://wa.me/6285171119432?text=Halo%20Kak%20Sendiko%2C%20saya%20sudah%20buat%20akun%20customer%20dan%20ingin%20hosting%20project."
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {isId ? "Minta Deployment via WhatsApp ↗" : "Request Deployment via WhatsApp ↗"}
+                {isId ? "Minta Deployment via WhatsApp" : "Request Deployment via WhatsApp"} <span>↗</span>
               </a>
             </div>
           )}
@@ -440,14 +439,14 @@ export default function AccountPage() {
 
         {/* Orders & Invoices History */}
         <section className="account-full-card">
-          <div className="account-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+          <div className="account-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", flexWrap: "wrap" }}>
             <div>
               <span className="eyebrow">{isId ? "Pesanan & Tagihan" : "Orders & Invoices"}</span>
               <h2>{isId ? "Daftar Pesanan Hosting" : "Your Hosting Orders"}</h2>
               <p>{isId ? "Pesanan terbaru yang dibuat melalui akunmu dan status pembayarannya." : "Recent orders placed through your account and their payment status."}</p>
             </div>
-            <Link href="/order" className="admin-primary-button" style={{ height: "34px", display: "inline-flex", alignItems: "center" }}>
-              {isId ? "Buat Pesanan Baru ↗" : "Place New Order ↗"}
+            <Link href="/order" className="admin-secondary-button">
+              {isId ? "Buat Pesanan Baru" : "Place New Order"} <span>↗</span>
             </Link>
           </div>
 
@@ -458,7 +457,7 @@ export default function AccountPage() {
                   <div className="project-header">
                     <div>
                       <strong>{ord.project}</strong>
-                      <small style={{ color: "var(--muted)", display: "block", fontFamily: "var(--font-geist-mono), monospace", fontSize: "10px", marginTop: "2px" }}>
+                      <small style={{ color: "var(--muted)", display: "block", fontFamily: "var(--font-geist-mono), monospace", fontSize: "12px", marginTop: "4px" }}>
                         {isId ? "ID Pesanan: " : "Order ID: "}{ord.id}
                       </small>
                     </div>
@@ -477,11 +476,10 @@ export default function AccountPage() {
             </div>
           ) : (
             <div className="account-empty-state">
-              <span className="service-icon" style={{ fontSize: "28px", color: "var(--indigo)" }}>📦</span>
               <h3>{isId ? "Belum ada riwayat pesanan" : "No order history yet"}</h3>
               <p>{isId ? "Kamu belum memiliki riwayat pesanan hosting. Mulai dengan memilih paket dan durasi yang kamu butuhkan." : "You haven't placed any hosting orders yet. Start by selecting your required package and duration."}</p>
-              <Link href="/order" className="button button-small">
-                {isId ? "Pesan Hosting Sekarang ↗" : "Order Hosting Now ↗"}
+              <Link href="/order" className="admin-secondary-button">
+                {isId ? "Pesan Hosting Sekarang" : "Order Hosting Now"} <span>↗</span>
               </Link>
             </div>
           )}

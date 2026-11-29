@@ -145,7 +145,7 @@ export default function CustomerRegisterPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", fontSize: "11px", fontFamily: "var(--font-geist-mono), monospace" }}>
+        <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", fontSize: "12px", fontFamily: "var(--font-geist-mono), monospace" }}>
           <Link href="/account/login" style={{ color: "var(--indigo)" }}>
             {isId ? "Sudah punya akun? Masuk ↗" : "Already have an account? Sign in ↗"}
           </Link>

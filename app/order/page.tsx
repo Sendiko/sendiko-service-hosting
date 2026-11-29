@@ -456,10 +456,10 @@ Please confirm and proceed with deployment setup. Thank you!`;
                 </label>
               </div>
 
-              <div style={{ marginTop: "16px", padding: "14px", background: "#0b0c12", border: "1px solid var(--line)", fontSize: "11px", fontFamily: "var(--font-geist-mono), monospace", color: "var(--muted)" }}>
+              <div style={{ marginTop: "16px", padding: "16px", background: "#0b0c12", border: "1px solid var(--line)", fontSize: "12px", fontFamily: "var(--font-geist-mono), monospace", color: "var(--muted)" }}>
                 <div>{isId ? "Stack: " : "Stack: "}<strong style={{ color: "var(--foreground)" }}>{selectedPackage.stack}</strong></div>
-                <div style={{ marginTop: "6px" }}>{isId ? "Sumber Daya: " : "Resource: "}<strong style={{ color: "var(--foreground)" }}>{selectedPackage.resource}</strong></div>
-                <div style={{ marginTop: "6px" }}>{isId ? "Biaya Bulanan Dasar: " : "Base Monthly Price: "}<strong style={{ color: "var(--green)" }}>Rp {selectedPackage.monthlyPrice}K {isId ? "/ bulan" : "/ month"}</strong></div>
+                <div style={{ marginTop: "8px" }}>{isId ? "Sumber Daya: " : "Resource: "}<strong style={{ color: "var(--foreground)" }}>{selectedPackage.resource}</strong></div>
+                <div style={{ marginTop: "8px" }}>{isId ? "Biaya Bulanan Dasar: " : "Base Monthly Price: "}<strong style={{ color: "var(--green)" }}>Rp {selectedPackage.monthlyPrice}K {isId ? "/ bulan" : "/ month"}</strong></div>
               </div>
             </div>
 
@@ -493,8 +493,8 @@ Please confirm and proceed with deployment setup. Thank you!`;
               <div className="payment-box">
                 <div className="payment-box-header">
                   <div>
-                    <strong style={{ fontSize: "13px" }}>{isId ? "Transfer Bank" : "Bank Transfer"}</strong>
-                    <div style={{ fontSize: "10px", color: "var(--muted)", marginTop: "2px" }}>
+                    <strong style={{ fontSize: "14px" }}>{isId ? "Transfer Bank" : "Bank Transfer"}</strong>
+                    <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>
                       Bank Jago ({isId ? "Rekening Placeholder" : "Placeholder Account"})
                     </div>
                   </div>
@@ -522,9 +522,9 @@ Please confirm and proceed with deployment setup. Thank you!`;
           {/* Sticky Summary Sidebar */}
           <div className="order-summary-sidebar">
             <span className="eyebrow">{isId ? "Ringkasan Pesanan" : "Order Summary"}</span>
-            <h3 style={{ fontSize: "18px", margin: "10px 0 4px" }}>{isId ? "Rincian Biaya" : "Cost Breakdown"}</h3>
-            <p style={{ color: "var(--muted)", fontSize: "11px", margin: 0, fontFamily: "var(--font-geist-mono), monospace" }}>
-              {isId ? "Harga transparan, semua fitur sudah termasuk." : "Transparent pricing, all inclusions included."}
+            <h3 style={{ fontSize: "18px", margin: "8px 0 4px" }}>{isId ? "Rincian Biaya" : "Cost Breakdown"}</h3>
+            <p style={{ color: "var(--muted)", fontSize: "12px", margin: 0, fontFamily: "var(--font-geist-mono), monospace" }}>
+              {isId ? "Total bulan pertama, tanpa biaya tersembunyi." : "First month total, no hidden fees."}
             </p>
 
             <div className="order-summary-rows">
@@ -574,14 +574,14 @@ Please confirm and proceed with deployment setup. Thank you!`;
               type="submit"
               disabled={submitting}
               className="admin-primary-button"
-              style={{ width: "100%", justifyContent: "center", height: "46px", fontSize: "12px" }}
+              style={{ width: "100%", justifyContent: "center", height: "44px", fontSize: "12px" }}
             >
               {submitting
                 ? (isId ? "Memproses Pesanan..." : "Processing Order...")
                 : (isId ? "Konfirmasi & Buat Pesanan" : "Confirm & Place Order")} <span>↗</span>
             </button>
 
-            <p style={{ color: "var(--muted)", fontSize: "10px", marginTop: "14px", textAlign: "center", fontFamily: "var(--font-geist-mono), monospace" }}>
+            <p style={{ color: "var(--muted)", fontSize: "12px", marginTop: "16px", fontFamily: "var(--font-geist-mono), monospace", lineHeight: 1.5 }}>
               {isId
                 ? "Termasuk subdomain custom, sertifikat SSL, 1 database container & monitoring deployment."
                 : "Includes custom subdomain, SSL certificate, 1 database container & deployment monitoring."}
