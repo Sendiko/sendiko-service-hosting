@@ -6,6 +6,7 @@ import {
   getCustomerProjects,
   updateCustomer,
 } from "../../../lib/customer-service";
+import { getCustomerInvoices } from "../../../lib/invoice-service";
 import {
   hashPassword,
   requireCustomer,
@@ -23,9 +24,10 @@ export async function GET() {
     return NextResponse.json({ error: "Customer not found." }, { status: 404 });
   }
 
-  const [projects, orders] = await Promise.all([
+  const [projects, orders, invoices] = await Promise.all([
     getCustomerProjects(customer.id, customer.email),
     getCustomerOrders(customer.id, customer.email),
+    getCustomerInvoices(customer.id, customer.email),
   ]);
 
   return NextResponse.json({
@@ -37,6 +39,7 @@ export async function GET() {
     },
     projects,
     orders,
+    invoices,
   });
 }
 

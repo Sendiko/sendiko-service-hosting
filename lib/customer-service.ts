@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
-import { customerSeed, packageSeed, type CustomerRecord, type OrderRecord, type PackageRecord } from "./seed-data";
+import { customerSeed, packageSeed, type CustomerRecord, type InvoiceItemRecord, type InvoiceRecord, type OrderRecord, type PackageRecord } from "./seed-data";
+import { buildOrderInvoiceItems, generateInvoiceId, generateInvoiceNumber, generateShareToken, memoryInvoices } from "./invoice-service";
 
 // In-memory fallback cache when PostgreSQL is not running locally in dev mode
 const memoryStore = new Map<string, CustomerRecord>();
@@ -237,48 +238,90 @@ export async function createOrder(data: {
   const devopsFee = 25000; // 25K first month
   const totalAmount = setupFee + monthlyFee + devopsFee;
 
-  try {
-    // 1. Create client lead
-    const client = await prisma.client.create({
-      data: {
-        id: clientId,
-        name: data.name.trim(),
-        project: data.project.trim(),
-        contact: normalizedEmail,
-        status: "Lead",
-        packageId: selectedPackage.id,
-        customerId: data.customerId || null,
-      },
-    });
+  const invoiceId = generateInvoiceId();
+  const invoiceNumber = generateInvoiceNumber();
+  const shareToken = generateShareToken();
+  const issueDate = new Date();
+  const dueDate = new Date(issueDate.getTime() + 3 * 24 * 60 * 60 * 1000);
+  const invoiceItems = buildOrderInvoiceItems(selectedPackage, duration);
 
-    // 2. Create order
-    const order = await prisma.order.create({
-      data: {
-        id: orderId,
-        name: data.name.trim(),
-        email: normalizedEmail,
-        project: data.project.trim(),
-        packageId: selectedPackage.id,
-        durationMonths: duration,
-        totalAmount,
-        paymentMethod,
-        status: "Pending",
-        notes: data.notes?.trim() || null,
-        customerId: data.customerId || null,
-        clientId: client.id,
-      },
-      include: {
-        package: true,
-      },
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Create client lead
+      const client = await tx.client.create({
+        data: {
+          id: clientId,
+          name: data.name.trim(),
+          project: data.project.trim(),
+          contact: normalizedEmail,
+          status: "Lead",
+          packageId: selectedPackage.id,
+          customerId: data.customerId || null,
+        },
+      });
+
+      // 2. Create order
+      const order = await tx.order.create({
+        data: {
+          id: orderId,
+          name: data.name.trim(),
+          email: normalizedEmail,
+          project: data.project.trim(),
+          packageId: selectedPackage.id,
+          durationMonths: duration,
+          totalAmount,
+          paymentMethod,
+          status: "Pending",
+          notes: data.notes?.trim() || null,
+          customerId: data.customerId || null,
+          clientId: client.id,
+        },
+        include: {
+          package: true,
+        },
+      });
+
+      // 3. Auto-generate invoice for the order
+      const invoice = await tx.invoice.create({
+        data: {
+          id: invoiceId,
+          invoiceNumber,
+          shareToken,
+          status: "Unpaid",
+          issueDate,
+          dueDate,
+          subtotal: totalAmount,
+          discount: 0,
+          totalAmount,
+          paymentMethod,
+          notes: data.notes?.trim() || null,
+          customerName: data.name.trim(),
+          customerEmail: normalizedEmail,
+          projectName: data.project.trim(),
+          orderId: order.id,
+          clientId: client.id,
+          customerId: data.customerId || null,
+          items: {
+            create: invoiceItems,
+          },
+        },
+        include: {
+          items: true,
+        },
+      });
+
+      return { order, client, invoice };
     });
 
     return {
-      order,
+      order: result.order,
       package: selectedPackage,
-      client,
+      client: result.client,
+      invoice: result.invoice,
     };
   } catch (error) {
     console.warn("Prisma order creation failed, saving to memory:", error);
+    const nowIso = issueDate.toISOString();
     const orderRecord: OrderRecord = {
       id: orderId,
       name: data.name.trim(),
@@ -292,10 +335,35 @@ export async function createOrder(data: {
       notes: data.notes?.trim(),
       customerId: data.customerId,
       clientId,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
     memoryOrders.set(orderId, orderRecord);
+
+    const invoiceRecord: InvoiceRecord = {
+      id: invoiceId,
+      invoiceNumber,
+      shareToken,
+      status: "Unpaid",
+      issueDate: nowIso,
+      dueDate: dueDate.toISOString(),
+      paidAt: null,
+      subtotal: totalAmount,
+      discount: 0,
+      totalAmount,
+      paymentMethod,
+      notes: data.notes?.trim() || null,
+      customerName: data.name.trim(),
+      customerEmail: normalizedEmail,
+      projectName: data.project.trim(),
+      orderId,
+      clientId,
+      customerId: data.customerId || null,
+      items: invoiceItems.map((item) => ({ ...item, invoiceId })) as InvoiceItemRecord[],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    memoryInvoices.set(invoiceId, invoiceRecord);
 
     return {
       order: orderRecord,
@@ -307,6 +375,7 @@ export async function createOrder(data: {
         contact: normalizedEmail,
         status: "Lead",
       },
+      invoice: invoiceRecord,
     };
   }
 }
@@ -322,6 +391,14 @@ export async function getCustomerOrders(customerId: string, email: string) {
       },
       include: {
         package: true,
+        invoice: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            shareToken: true,
+            status: true,
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

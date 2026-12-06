@@ -27,6 +27,13 @@ type OrderResult = {
     resource: string;
     stack: string;
   };
+  invoice?: {
+    id: string;
+    invoiceNumber: string;
+    shareToken: string;
+    status: string;
+    dueDate: string;
+  };
   paymentDetails: {
     method: string;
     bankName: string;
@@ -276,11 +283,21 @@ Please confirm and proceed with deployment setup. Thank you!`;
           </div>
 
           <div style={{ display: "grid", gap: "12px" }}>
+            {completedOrder.invoice && (
+              <Link
+                href={`/invoice/${completedOrder.invoice.id}?token=${completedOrder.invoice.shareToken}`}
+                className="button"
+                style={{ justifyContent: "center" }}
+              >
+                {isId ? `Lihat / Cetak Invoice (${completedOrder.invoice.invoiceNumber})` : `View / Print Invoice (${completedOrder.invoice.invoiceNumber})`} <span>↗</span>
+              </Link>
+            )}
+
             <a
               href={getOrderWhatsAppUrl(completedOrder)}
               target="_blank"
               rel="noopener noreferrer"
-              className="button"
+              className="button button-secondary"
               style={{ justifyContent: "center" }}
             >
               {isId ? "Konfirmasi Transfer via WhatsApp" : "Confirm Transfer via WhatsApp"} <span>↗</span>

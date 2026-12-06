@@ -44,6 +44,7 @@ model Client {
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   orders     Order[]
+  invoices   Invoice[]
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -57,6 +58,7 @@ model Customer {
   password  String
   clients   Client[]
   orders    Order[]
+  invoices  Invoice[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -77,6 +79,7 @@ model Order {
   customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   clientId       String?
   client         Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  invoice        Invoice?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -92,6 +95,7 @@ model Billing {
   date          DateTime
   amount        Int
   paymentMethod String
+  invoice       Invoice?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -108,4 +112,50 @@ model PaymentMethod {
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Invoice {
+  id            String        @id
+  invoiceNumber String        @unique
+  shareToken    String        @unique
+  status        String        @default("Unpaid")
+  issueDate     DateTime      @default(now())
+  dueDate       DateTime
+  paidAt        DateTime?
+  subtotal      Int
+  discount      Int           @default(0)
+  totalAmount   Int
+  paymentMethod String
+  notes         String?
+  customerName  String
+  customerEmail String
+  projectName   String
+  orderId       String?       @unique
+  order         Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  clientId      String?
+  client        Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  billingId     String?       @unique
+  billing       Billing?      @relation(fields: [billingId], references: [id], onDelete: SetNull)
+  items         InvoiceItem[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([customerId])
+  @@index([clientId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model InvoiceItem {
+  id          String  @id
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Int     @default(1)
+  unitPrice   Int
+  total       Int
+
+  @@index([invoiceId])
 }

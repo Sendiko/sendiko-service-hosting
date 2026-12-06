@@ -63,6 +63,40 @@ export type PaymentMethodRecord = {
   updatedAt?: string;
 };
 
+export type InvoiceItemRecord = {
+  id: string;
+  invoiceId: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+};
+
+export type InvoiceRecord = {
+  id: string;
+  invoiceNumber: string;
+  shareToken: string;
+  status: "Unpaid" | "Paid" | "Overdue" | "Cancelled";
+  issueDate: string;
+  dueDate: string;
+  paidAt?: string | null;
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  paymentMethod: string;
+  notes?: string | null;
+  customerName: string;
+  customerEmail: string;
+  projectName: string;
+  orderId?: string | null;
+  clientId?: string | null;
+  customerId?: string | null;
+  billingId?: string | null;
+  items?: InvoiceItemRecord[];
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export const customerSeed: CustomerRecord[] = [
   {
     id: "cust-demo-1",

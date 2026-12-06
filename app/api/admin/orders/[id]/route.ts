@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../../lib/prisma";
 import { requireAdmin } from "../../../../../lib/auth";
+import { syncInvoiceOnOrderStatusChange } from "../../../../../lib/invoice-service";
 
 export async function PATCH(
   request: Request,
@@ -19,6 +20,9 @@ export async function PATCH(
       },
       include: { package: true },
     });
+    if (body.status) {
+      await syncInvoiceOnOrderStatusChange(id, body.status);
+    }
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

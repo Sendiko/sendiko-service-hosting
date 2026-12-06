@@ -69,6 +69,13 @@ export async function POST(request: Request) {
       ok: true,
       order: result.order,
       package: result.package,
+      invoice: {
+        id: result.invoice.id,
+        invoiceNumber: result.invoice.invoiceNumber,
+        shareToken: result.invoice.shareToken,
+        status: result.invoice.status,
+        dueDate: result.invoice.dueDate,
+      },
       paymentDetails: {
         method: "Bank Transfer",
         bankName: "Bank Jago",

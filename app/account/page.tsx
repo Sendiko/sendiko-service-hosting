@@ -42,6 +42,23 @@ type OrderData = {
     name: string;
     resource: string;
   } | null;
+  invoice?: {
+    id: string;
+    invoiceNumber: string;
+    shareToken: string;
+    status: string;
+  } | null;
+};
+
+type InvoiceSummary = {
+  id: string;
+  invoiceNumber: string;
+  shareToken: string;
+  status: string;
+  issueDate: string;
+  dueDate: string;
+  totalAmount: number;
+  projectName: string;
 };
 
 export default function AccountPage() {
@@ -50,6 +67,7 @@ export default function AccountPage() {
   const [customer, setCustomer] = useState<CustomerData | null>(null);
   const [projects, setProjects] = useState<ProjectData[]>([]);
   const [orders, setOrders] = useState<OrderData[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Language state
@@ -102,6 +120,7 @@ export default function AccountPage() {
         setEmail(data.customer.email);
         setProjects(data.projects || []);
         setOrders(data.orders || []);
+        setInvoices(data.invoices || []);
       } catch (error) {
         console.error(error);
       } finally {
@@ -471,6 +490,20 @@ export default function AccountPage() {
                     <span>{isId ? "Metode: " : "Method: "}{ord.paymentMethod}</span>
                     <span className="admin-price">{isId ? "Total: " : "Total: "}Rp {new Intl.NumberFormat("id-ID").format(ord.totalAmount)}</span>
                   </div>
+                  {ord.invoice && (
+                    <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+                      <span style={{ fontSize: "12px", fontFamily: "var(--font-geist-mono), monospace", color: "var(--muted)" }}>
+                        {ord.invoice.invoiceNumber} · {ord.invoice.status}
+                      </span>
+                      <Link
+                        href={`/invoice/${ord.invoice.id}?token=${ord.invoice.shareToken}`}
+                        className="admin-secondary-button"
+                        style={{ padding: "6px 12px", fontSize: "12px" }}
+                      >
+                        {isId ? "Lihat Invoice ↗" : "View Invoice ↗"}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -481,6 +514,54 @@ export default function AccountPage() {
               <Link href="/order" className="admin-secondary-button">
                 {isId ? "Pesan Hosting Sekarang" : "Order Hosting Now"} <span>↗</span>
               </Link>
+            </div>
+          )}
+        </section>
+
+        {/* Invoices List */}
+        <section className="account-full-card">
+          <div className="account-card-header">
+            <span className="eyebrow">{isId ? "Tagihan Resmi" : "Invoices"}</span>
+            <h2>{isId ? "Daftar Invoice" : "Your Invoices"}</h2>
+            <p>{isId ? "Lihat, cetak, atau simpan PDF untuk semua tagihan hosting-mu." : "View, print, or save PDF copies of your hosting invoices."}</p>
+          </div>
+
+          {invoices.length > 0 ? (
+            <div className="project-card-list">
+              {invoices.map((inv) => (
+                <div key={inv.id} className="project-card">
+                  <div className="project-header">
+                    <div>
+                      <strong>{inv.invoiceNumber}</strong>
+                      <small style={{ color: "var(--muted)", display: "block", fontSize: "12px", marginTop: "4px" }}>
+                        {inv.projectName}
+                      </small>
+                    </div>
+                    <span className={`admin-status ${inv.status === "Paid" ? "active" : inv.status === "Unpaid" ? "lead" : "paused"}`}>
+                      {inv.status}
+                    </span>
+                  </div>
+                  <div className="project-details">
+                    <span>{isId ? "Terbit: " : "Issued: "}{inv.issueDate.slice(0, 10)}</span>
+                    <span>{isId ? "Jatuh Tempo: " : "Due: "}{inv.dueDate.slice(0, 10)}</span>
+                    <span className="admin-price">Rp {new Intl.NumberFormat("id-ID").format(inv.totalAmount)}</span>
+                  </div>
+                  <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "flex-end" }}>
+                    <Link
+                      href={`/invoice/${inv.id}?token=${inv.shareToken}`}
+                      className="admin-secondary-button"
+                      style={{ padding: "6px 12px", fontSize: "12px" }}
+                    >
+                      {isId ? "Buka / Cetak Invoice ↗" : "Open / Print Invoice ↗"}
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="account-empty-state">
+              <h3>{isId ? "Belum ada invoice" : "No invoices yet"}</h3>
+              <p>{isId ? "Invoice akan dibuat otomatis setiap kali kamu memesan paket hosting." : "Invoices are automatically generated whenever you place a hosting order."}</p>
             </div>
           )}
         </section>

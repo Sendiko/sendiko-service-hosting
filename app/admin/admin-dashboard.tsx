@@ -3,25 +3,49 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { adminSeed, clientSeed, packageSeed, paymentMethodSeed, type BillingRecord, type ClientRecord, type PackageRecord, type OrderRecord, type PaymentMethodRecord } from "../../lib/seed-data";
+import { adminSeed, clientSeed, packageSeed, paymentMethodSeed, type BillingRecord, type ClientRecord, type InvoiceRecord, type PackageRecord, type OrderRecord, type PaymentMethodRecord } from "../../lib/seed-data";
 
-type Section = "overview" | "packages" | "clients" | "billing" | "orders" | "payment-methods";
+type Section = "overview" | "packages" | "clients" | "billing" | "invoices" | "orders" | "payment-methods";
 type OrderRow = OrderRecord & { package?: { name: string; resource: string } };
 type PackageForm = Omit<PackageRecord, "id">;
 type ClientForm = Omit<ClientRecord, "id">;
 type BillingForm = Omit<BillingRecord, "id">;
 type BillingRow = BillingRecord & { client?: { name: string } };
 type PaymentMethodForm = Omit<PaymentMethodRecord, "id">;
+type InvoiceItemForm = { description: string; quantity: number; unitPrice: number };
+type InvoiceForm = {
+  clientId: string;
+  customerName: string;
+  customerEmail: string;
+  projectName: string;
+  paymentMethod: string;
+  dueDate: string;
+  discount: number;
+  notes: string;
+  items: InvoiceItemForm[];
+};
 
 const emptyPackage: PackageForm = { name: "", category: "API", stack: "", resource: "", setupPrice: 0, monthlyPrice: 0, active: true };
 const emptyClient: ClientForm = { name: "", project: "", packageId: "", status: "Lead", contact: "" };
 const emptyBilling: BillingForm = { clientId: "", date: new Date().toISOString().slice(0, 10), amount: 0, paymentMethod: "Bank transfer" };
 const emptyPaymentMethod: PaymentMethodForm = { name: "", description: "", icon: "", accountInfo: "", active: true };
+const emptyInvoice: InvoiceForm = {
+  clientId: "",
+  customerName: "",
+  customerEmail: "",
+  projectName: "",
+  paymentMethod: "Bank Transfer - Bank Jago",
+  dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+  discount: 0,
+  notes: "",
+  items: [{ description: "Monthly Hosting Renewal", quantity: 1, unitPrice: 50000 }],
+};
 const sections: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "overview", icon: "▦" },
   { id: "packages", label: "packages", icon: "◈" },
   { id: "clients", label: "clients", icon: "◎" },
   { id: "billing", label: "billing", icon: "$" },
+  { id: "invoices", label: "invoices", icon: "🧾" },
   { id: "orders", label: "orders", icon: "▤" },
   { id: "payment-methods", label: "payment methods", icon: "¤" },
 ];
@@ -35,10 +59,12 @@ export default function AdminPage({ section }: { section: Section }) {
   const [clients, setClients] = useState<ClientRecord[]>(clientSeed);
   const [billings, setBillings] = useState<BillingRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRecord[]>(paymentMethodSeed);
   const [packageForm, setPackageForm] = useState<PackageForm>(emptyPackage);
   const [clientForm, setClientForm] = useState<ClientForm>(emptyClient);
   const [billingForm, setBillingForm] = useState<BillingForm>(emptyBilling);
+  const [invoiceForm, setInvoiceForm] = useState<InvoiceForm>(emptyInvoice);
   const [paymentMethodForm, setPaymentMethodForm] = useState<PaymentMethodForm>(emptyPaymentMethod);
   const [editingPackageId, setEditingPackageId] = useState<string | null>(null);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
@@ -47,6 +73,8 @@ export default function AdminPage({ section }: { section: Section }) {
   const [packageSearch, setPackageSearch] = useState("");
   const [clientSearch, setClientSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>("All");
   const [paymentMethodSearch, setPaymentMethodSearch] = useState("");
   const [notice, setNotice] = useState("");
   const router = useRouter();
@@ -57,23 +85,25 @@ export default function AdminPage({ section }: { section: Section }) {
   }
 
   const loadData = useCallback(async () => {
-    const [packageResponse, clientResponse, billingResponse, orderResponse, paymentMethodResponse] = await Promise.all([
+    const [packageResponse, clientResponse, billingResponse, orderResponse, invoiceResponse, paymentMethodResponse] = await Promise.all([
       fetch("/api/admin/packages"),
       fetch("/api/admin/clients"),
       fetch("/api/admin/billing"),
       fetch("/api/admin/orders"),
+      fetch("/api/admin/invoices"),
       fetch("/api/admin/payment-methods"),
     ]);
-    if ([packageResponse, clientResponse, billingResponse, orderResponse, paymentMethodResponse].some((response) => response.status === 401)) {
+    if ([packageResponse, clientResponse, billingResponse, orderResponse, invoiceResponse, paymentMethodResponse].some((response) => response.status === 401)) {
       router.push("/admin/login");
       return;
     }
-    if (!packageResponse.ok || !clientResponse.ok || !billingResponse.ok || !orderResponse.ok || !paymentMethodResponse.ok) throw new Error("Unable to load admin data.");
+    if (!packageResponse.ok || !clientResponse.ok || !billingResponse.ok || !orderResponse.ok || !invoiceResponse.ok || !paymentMethodResponse.ok) throw new Error("Unable to load admin data.");
     setPackages(await packageResponse.json() as PackageRecord[]);
     setClients(await clientResponse.json() as ClientRecord[]);
     const billingData = await billingResponse.json() as BillingRow[];
     setBillings(billingData.map((item) => ({ ...item, date: item.date.slice(0, 10) })));
     setOrders(await orderResponse.json() as OrderRow[]);
+    setInvoices(await invoiceResponse.json() as InvoiceRecord[]);
     setPaymentMethods(await paymentMethodResponse.json() as PaymentMethodRecord[]);
   }, [router]);
 
@@ -102,6 +132,12 @@ export default function AdminPage({ section }: { section: Section }) {
   const visibleOrders = useMemo(() => orders.filter((item) =>
     `${item.name} ${item.email} ${item.project} ${item.status}`.toLowerCase().includes(orderSearch.toLowerCase()),
   ), [orders, orderSearch]);
+
+  const visibleInvoices = useMemo(() => invoices.filter((item) => {
+    const matchesSearch = `${item.invoiceNumber} ${item.customerName} ${item.customerEmail} ${item.projectName}`.toLowerCase().includes(invoiceSearch.toLowerCase());
+    const matchesStatus = invoiceStatusFilter === "All" || item.status === invoiceStatusFilter;
+    return matchesSearch && matchesStatus;
+  }), [invoices, invoiceSearch, invoiceStatusFilter]);
 
   const visiblePaymentMethods = useMemo(() => paymentMethods.filter((item) =>
     `${item.name} ${item.description}`.toLowerCase().includes(paymentMethodSearch.toLowerCase()),
@@ -252,6 +288,80 @@ export default function AdminPage({ section }: { section: Section }) {
     showNotice("Order removed");
   }
 
+  function handleSelectInvoiceClient(clientId: string) {
+    const found = clients.find((c) => c.id === clientId);
+    if (!found) {
+      setInvoiceForm((prev) => ({ ...prev, clientId }));
+      return;
+    }
+    const pkg = packages.find((p) => p.id === found.packageId);
+    setInvoiceForm((prev) => ({
+      ...prev,
+      clientId,
+      customerName: found.name,
+      customerEmail: found.contact.includes("@") ? found.contact : prev.customerEmail,
+      projectName: found.project,
+      items: pkg
+        ? [{ description: `Monthly Hosting — ${pkg.name} (${pkg.resource})`, quantity: 1, unitPrice: pkg.monthlyPrice * 1000 }]
+        : prev.items,
+    }));
+  }
+
+  async function saveInvoice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!invoiceForm.customerName || !invoiceForm.customerEmail || !invoiceForm.projectName) return;
+    try {
+      const response = await fetch("/api/admin/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(invoiceForm),
+      });
+      if (!response.ok) throw new Error("Unable to create invoice.");
+      const created = await response.json() as InvoiceRecord;
+      setInvoices((current) => [created, ...current]);
+      setInvoiceForm(emptyInvoice);
+      showNotice(`Invoice ${created.invoiceNumber} created`);
+    } catch (error) {
+      console.error(error);
+      showNotice("Unable to create invoice");
+    }
+  }
+
+  async function updateInvoiceStatus(id: string, status: InvoiceRecord["status"]) {
+    try {
+      const response = await fetch(`/api/admin/invoices/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) throw new Error("Unable to update invoice.");
+      const updated = await response.json() as InvoiceRecord;
+      setInvoices((current) => current.map((item) => item.id === id ? updated : item));
+      if (status === "Paid") void loadData();
+      showNotice(`Invoice marked as ${status}`);
+    } catch (error) {
+      console.error(error);
+      showNotice("Unable to update invoice");
+    }
+  }
+
+  async function removeInvoice(id: string) {
+    if (!window.confirm("Remove this invoice?")) return;
+    const response = await fetch(`/api/admin/invoices/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      showNotice("Unable to remove invoice");
+      return;
+    }
+    setInvoices((current) => current.filter((item) => item.id !== id));
+    showNotice("Invoice removed");
+  }
+
+  function copyInvoiceLink(inv: InvoiceRecord) {
+    const url = `${window.location.origin}/invoice/${inv.id}?token=${inv.shareToken}`;
+    void navigator.clipboard.writeText(url);
+    showNotice(`Copied link for ${inv.invoiceNumber}`);
+  }
+
   async function savePaymentMethod(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!paymentMethodForm.name.trim() || !paymentMethodForm.description.trim()) return;
@@ -352,6 +462,7 @@ export default function AdminPage({ section }: { section: Section }) {
               <div className="admin-stat"><span>monthly from</span><strong>Rp 50K</strong><small>current entry price</small></div>
               <div className="admin-stat"><span>clients</span><strong>{clients.length}</strong><small>{clients.length ? "managed records" : "ready for your first client"}</small></div>
               <div className="admin-stat"><span>pending orders</span><strong>{orders.filter((item) => item.status === "Pending").length}</strong><small>{orders.length ? `${orders.length} total orders` : "no orders yet"}</small></div>
+              <div className="admin-stat"><span>unpaid invoices</span><strong>{invoices.filter((item) => item.status === "Unpaid" || item.status === "Overdue").length}</strong><small>{formatAmount(invoices.filter((item) => item.status === "Unpaid" || item.status === "Overdue").reduce((sum, i) => sum + i.totalAmount, 0))} due</small></div>
             </div>
             <div className="admin-panel admin-quick-panel">
               <div className="admin-panel-heading"><div><p className="eyebrow">quick actions</p><h2>Keep the catalog current.</h2></div><span className="admin-panel-icon">↗</span></div>
@@ -411,6 +522,50 @@ export default function AdminPage({ section }: { section: Section }) {
           </div>
           <div className="admin-panel admin-table-panel"><div className="admin-panel-heading"><div><p className="eyebrow">billing records / {billings.length}</p><h2>Payment history</h2></div><input className="admin-search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} placeholder="search billing..." /></div>
             {visibleBillings.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>client</th><th>date</th><th>amount</th><th>payment method</th><th /></tr></thead><tbody>{visibleBillings.map((item) => <tr key={item.id}><td><strong>{item.client?.name ?? "Unknown client"}</strong></td><td>{item.date}</td><td className="admin-price">{formatAmount(item.amount)}</td><td>{item.paymentMethod}</td><td className="admin-row-actions"><button onClick={() => editBilling(item)}>edit</button><button onClick={() => removeBilling(item.id)}>remove</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><span>$</span><h3>No billing records yet.</h3><p>Record a payment after adding a client.</p></div>}
+          </div>
+        </div>}
+
+        {section === "invoices" && <div className="admin-management">
+          <div className="admin-panel admin-form-panel"><div className="admin-panel-heading"><div><p className="eyebrow">new invoice</p><h2>Create an invoice.</h2></div></div>
+            <form className="admin-form" onSubmit={saveInvoice}>
+              <label>client (optional auto-fill)<select value={invoiceForm.clientId} onChange={(event) => handleSelectInvoiceClient(event.target.value)}><option value="">Custom recipient</option>{clients.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.project}</option>)}</select></label>
+              <label>customer name<input required value={invoiceForm.customerName} onChange={(event) => setInvoiceForm({ ...invoiceForm, customerName: event.target.value })} placeholder="Ahmad Fauzi" /></label>
+              <label>customer email<input required type="email" value={invoiceForm.customerEmail} onChange={(event) => setInvoiceForm({ ...invoiceForm, customerEmail: event.target.value })} placeholder="ahmad@student.ac.id" /></label>
+              <label>project name<input required value={invoiceForm.projectName} onChange={(event) => setInvoiceForm({ ...invoiceForm, projectName: event.target.value })} placeholder="Library System" /></label>
+              <label>due date<input required type="date" value={invoiceForm.dueDate} onChange={(event) => setInvoiceForm({ ...invoiceForm, dueDate: event.target.value })} /></label>
+              <label>payment method<select value={invoiceForm.paymentMethod} onChange={(event) => setInvoiceForm({ ...invoiceForm, paymentMethod: event.target.value })}>{paymentMethods.filter((method) => method.active).map((method) => <option key={method.id} value={method.name}>{method.name}</option>)}</select></label>
+              <div style={{ display: "grid", gap: "8px" }}>
+                <span style={{ fontSize: "12px", color: "var(--muted)", fontFamily: "var(--font-geist-mono), monospace" }}>line items</span>
+                {invoiceForm.items.map((item, idx) => (
+                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 64px 100px auto", gap: "6px", alignItems: "center" }}>
+                    <input required placeholder="Description" value={item.description} onChange={(e) => setInvoiceForm((prev) => ({ ...prev, items: prev.items.map((entry, i) => i === idx ? { ...entry, description: e.target.value } : entry) }))} />
+                    <input required type="number" min="1" value={item.quantity} onChange={(e) => setInvoiceForm((prev) => ({ ...prev, items: prev.items.map((entry, i) => i === idx ? { ...entry, quantity: Number(e.target.value) } : entry) }))} />
+                    <input required type="number" min="0" value={item.unitPrice} onChange={(e) => setInvoiceForm((prev) => ({ ...prev, items: prev.items.map((entry, i) => i === idx ? { ...entry, unitPrice: Number(e.target.value) } : entry) }))} />
+                    {invoiceForm.items.length > 1 && <button type="button" className="admin-secondary-button" onClick={() => setInvoiceForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== idx) }))}>×</button>}
+                  </div>
+                ))}
+                <button type="button" className="admin-secondary-button" onClick={() => setInvoiceForm((prev) => ({ ...prev, items: [...prev.items, { description: "", quantity: 1, unitPrice: 0 }] }))}>+ add item</button>
+              </div>
+              <label>discount (Rp)<input type="number" min="0" value={invoiceForm.discount} onChange={(event) => setInvoiceForm({ ...invoiceForm, discount: Number(event.target.value) })} /></label>
+              <label>notes<input value={invoiceForm.notes} onChange={(event) => setInvoiceForm({ ...invoiceForm, notes: event.target.value })} placeholder="Optional notes" /></label>
+              <div className="admin-form-actions"><button className="admin-primary-button" type="submit">create invoice <span>↗</span></button></div>
+            </form>
+          </div>
+          <div className="admin-panel admin-table-panel">
+            <div className="admin-panel-heading">
+              <div><p className="eyebrow">invoices / {invoices.length}</p><h2>Invoice queue</h2></div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <select className="admin-search" style={{ maxWidth: "130px" }} value={invoiceStatusFilter} onChange={(e) => setInvoiceStatusFilter(e.target.value)}>
+                  <option value="All">All statuses</option>
+                  <option value="Unpaid">Unpaid</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Overdue">Overdue</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+                <input className="admin-search" value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="search invoices..." />
+              </div>
+            </div>
+            {visibleInvoices.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>invoice</th><th>customer</th><th>due</th><th>total</th><th>status</th><th /></tr></thead><tbody>{visibleInvoices.map((item) => <tr key={item.id}><td><strong>{item.invoiceNumber}</strong><small>{item.projectName}</small></td><td><strong>{item.customerName}</strong><small>{item.customerEmail}</small></td><td>{item.dueDate.slice(0, 10)}</td><td className="admin-price">{formatAmount(item.totalAmount)}</td><td><select className="admin-search" style={{ maxWidth: "115px", minHeight: "32px" }} value={item.status} onChange={(event) => void updateInvoiceStatus(item.id, event.target.value as InvoiceRecord["status"])}><option>Unpaid</option><option>Paid</option><option>Overdue</option><option>Cancelled</option></select></td><td className="admin-row-actions"><Link href={`/invoice/${item.id}?token=${item.shareToken}`} target="_blank">open</Link><button onClick={() => copyInvoiceLink(item)}>copy link</button><button onClick={() => removeInvoice(item.id)}>remove</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><span>🧾</span><h3>No invoices yet.</h3><p>Create a manual invoice or place an order to auto-generate one.</p></div>}
           </div>
         </div>}
 
