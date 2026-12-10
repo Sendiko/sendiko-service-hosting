@@ -1,324 +1,744 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { useLanguage } from "../lib/use-language";
 
-const apiPlans = [
-  { id: "javascript-api-1", range: "512MB RAM / 1GB storage", setup: "50K", monthly: "50K", total: "125K" },
-  { id: "javascript-api-2", range: "1GB RAM / 2GB storage", setup: "50K", monthly: "100K", total: "175K" },
-  { id: "javascript-api-3", range: "2GB RAM / 4GB storage", setup: "50K", monthly: "150K", total: "225K" },
-];
+type StackCategoryKey =
+  | "javascript-api"
+  | "laravel-api"
+  | "javascript-website"
+  | "laravel-website";
 
-const laravelPlans = [
-  { id: "laravel-api-1", range: "512MB RAM / 1GB storage", setup: "65K", monthly: "50K", total: "135K" },
-  { id: "laravel-api-2", range: "1GB RAM / 2GB storage", setup: "65K", monthly: "100K", total: "185K" },
-  { id: "laravel-api-3", range: "2GB RAM / 4GB storage", setup: "65K", monthly: "150K", total: "235K" },
-];
+type PlanItem = {
+  id: string;
+  resource: string;
+  setupK: number;
+  monthlyK: number;
+};
 
-const javascriptWebsitePlans = [
-  { id: "javascript-website-1", range: "512MB RAM / 1GB storage", setup: "50K", monthly: "50K", total: "125K" },
-  { id: "javascript-website-2", range: "1GB RAM / 2GB storage", setup: "50K", monthly: "100K", total: "175K" },
-  { id: "javascript-website-3", range: "2GB RAM / 4GB storage", setup: "50K", monthly: "150K", total: "225K" },
-];
-
-const laravelWebsitePlans = [
-  { id: "laravel-website-1", range: "512MB RAM / 1GB storage", setup: "65K", monthly: "50K", total: "135K" },
-  { id: "laravel-website-2", range: "1GB RAM / 2GB storage", setup: "65K", monthly: "100K", total: "185K" },
-  { id: "laravel-website-3", range: "2GB RAM / 4GB storage", setup: "65K", monthly: "150K", total: "235K" },
-];
+const catalog: Record<
+  StackCategoryKey,
+  {
+    label: string;
+    descId: string;
+    descEn: string;
+    plans: PlanItem[];
+  }
+> = {
+  "javascript-api": {
+    label: "JavaScript API",
+    descId: "Express, NestJS, Fastify, Hono, dan layanan backend Node.js.",
+    descEn: "Express, NestJS, Fastify, Hono, and Node.js backend services.",
+    plans: [
+      { id: "javascript-api-1", resource: "512MB RAM / 1GB storage", setupK: 50, monthlyK: 50 },
+      { id: "javascript-api-2", resource: "1GB RAM / 2GB storage", setupK: 50, monthlyK: 100 },
+      { id: "javascript-api-3", resource: "2GB RAM / 4GB storage", setupK: 50, monthlyK: 150 },
+    ],
+  },
+  "laravel-api": {
+    label: "Laravel API",
+    descId: "Backend API PHP dan Laravel dengan container Docker yang rapi.",
+    descEn: "PHP and Laravel API hosting inside a tidy Docker container.",
+    plans: [
+      { id: "laravel-api-1", resource: "512MB RAM / 1GB storage", setupK: 65, monthlyK: 50 },
+      { id: "laravel-api-2", resource: "1GB RAM / 2GB storage", setupK: 65, monthlyK: 100 },
+      { id: "laravel-api-3", resource: "2GB RAM / 4GB storage", setupK: 65, monthlyK: 150 },
+    ],
+  },
+  "javascript-website": {
+    label: "JavaScript Website",
+    descId: "Next.js, React, Vue, dan aplikasi web JavaScript modern.",
+    descEn: "Next.js, React, Vue, and modern JavaScript web applications.",
+    plans: [
+      { id: "javascript-website-1", resource: "512MB RAM / 1GB storage", setupK: 50, monthlyK: 50 },
+      { id: "javascript-website-2", resource: "1GB RAM / 2GB storage", setupK: 50, monthlyK: 100 },
+      { id: "javascript-website-3", resource: "2GB RAM / 4GB storage", setupK: 50, monthlyK: 150 },
+    ],
+  },
+  "laravel-website": {
+    label: "Laravel Website",
+    descId: "Aplikasi web Laravel full-stack dengan Nginx, PHP-FPM, dan database.",
+    descEn: "Full-stack Laravel web apps with Nginx, PHP-FPM, and database.",
+    plans: [
+      { id: "laravel-website-1", resource: "512MB RAM / 1GB storage", setupK: 65, monthlyK: 50 },
+      { id: "laravel-website-2", resource: "1GB RAM / 2GB storage", setupK: 65, monthlyK: 100 },
+      { id: "laravel-website-3", resource: "2GB RAM / 4GB storage", setupK: 65, monthlyK: 150 },
+    ],
+  },
+};
 
 const deploymentDemos = {
   nextjs: {
     tab: "Next.js + Postgres",
+    packageId: "javascript-website-1",
     domain: "siakad-demo.sendiko.dev",
-    runtime: "node:22-alpine · docker compose",
+    runtime: "Node 22 Alpine",
+    database: "PostgreSQL 16",
+    proxy: "TLS + Reverse Proxy",
     ram: "214MB / 512MB",
     ramPct: "42%",
     disk: "340MB / 1GB",
     diskPct: "34%",
+    monthly: "Rp 50K / bln",
+    monthlyEn: "Rp 50K / mo",
     logs: [
-      { time: "09:14:02", tag: "build", text: "docker build -t siakad-demo ." },
-      { time: "09:14:19", tag: "db", text: "postgres:16 ready on internal network" },
-      { time: "09:14:22", tag: "tls", text: "Let's Encrypt cert issued for siakad-demo.sendiko.dev" },
-      { time: "09:14:24", tag: "live", text: "GET /api/health → 200 OK (18ms)" },
+      { step: "Build", text: "docker build -t siakad-demo ." },
+      { step: "Database", text: "postgres:16 terhubung di jaringan internal" },
+      { step: "SSL", text: "Sertifikat Let's Encrypt aktif untuk siakad-demo.sendiko.dev" },
+      { step: "Check", text: "GET /api/health -> 200 OK (18ms)" },
     ],
-    tier: "Rp 50K/mo",
-    region: "Bandung homelab",
+    logsEn: [
+      { step: "Build", text: "docker build -t siakad-demo ." },
+      { step: "Database", text: "postgres:16 connected on private container network" },
+      { step: "SSL", text: "Let's Encrypt certificate issued for siakad-demo.sendiko.dev" },
+      { step: "Check", text: "GET /api/health -> 200 OK (18ms)" },
+    ],
   },
   laravel: {
     tab: "Laravel + MySQL",
+    packageId: "laravel-website-1",
     domain: "perpustakaan-ta.sendiko.dev",
-    runtime: "php:8.3-fpm · nginx · docker compose",
+    runtime: "PHP 8.3 FPM + Nginx",
+    database: "MySQL 8.0",
+    proxy: "TLS + Reverse Proxy",
     ram: "286MB / 512MB",
     ramPct: "56%",
     disk: "410MB / 1GB",
     diskPct: "41%",
+    monthly: "Rp 50K / bln",
+    monthlyEn: "Rp 50K / mo",
     logs: [
-      { time: "10:02:11", tag: "build", text: "composer install --no-dev && artisan config:cache" },
-      { time: "10:02:25", tag: "db", text: "mysql:8.0 migrated (14 tables)" },
-      { time: "10:02:28", tag: "tls", text: "Let's Encrypt cert issued for perpustakaan-ta.sendiko.dev" },
-      { time: "10:02:29", tag: "live", text: "GET /up → 200 OK (24ms)" },
+      { step: "Build", text: "composer install --no-dev && artisan config:cache" },
+      { step: "Database", text: "mysql:8.0 migrasi selesai (14 tabel)" },
+      { step: "SSL", text: "Sertifikat Let's Encrypt aktif untuk perpustakaan-ta.sendiko.dev" },
+      { step: "Check", text: "GET /up -> 200 OK (24ms)" },
     ],
-    tier: "Rp 50K/mo",
-    region: "Bandung homelab",
+    logsEn: [
+      { step: "Build", text: "composer install --no-dev && artisan config:cache" },
+      { step: "Database", text: "mysql:8.0 migrations complete (14 tables)" },
+      { step: "SSL", text: "Let's Encrypt certificate issued for perpustakaan-ta.sendiko.dev" },
+      { step: "Check", text: "GET /up -> 200 OK (24ms)" },
+    ],
+  },
+  express: {
+    tab: "Express API",
+    packageId: "javascript-api-1",
+    domain: "api-kasir.sendiko.dev",
+    runtime: "Node 22 + Docker Compose",
+    database: "PostgreSQL 16",
+    proxy: "TLS + Reverse Proxy",
+    ram: "164MB / 512MB",
+    ramPct: "32%",
+    disk: "260MB / 1GB",
+    diskPct: "26%",
+    monthly: "Rp 50K / bln",
+    monthlyEn: "Rp 50K / mo",
+    logs: [
+      { step: "Build", text: "npm ci --omit=dev && node dist/server.js" },
+      { step: "Database", text: "prisma migrate deploy berhasil dijalankan" },
+      { step: "SSL", text: "Sertifikat Let's Encrypt aktif untuk api-kasir.sendiko.dev" },
+      { step: "Check", text: "GET /v1/health -> 200 OK (12ms)" },
+    ],
+    logsEn: [
+      { step: "Build", text: "npm ci --omit=dev && node dist/server.js" },
+      { step: "Database", text: "prisma migrate deploy completed cleanly" },
+      { step: "SSL", text: "Let's Encrypt certificate issued for api-kasir.sendiko.dev" },
+      { step: "Check", text: "GET /v1/health -> 200 OK (12ms)" },
+    ],
   },
 } as const;
 
-function ArrowUpRight() {
-  return <span aria-hidden="true">↗</span>;
-}
-
-function Check() {
-  return <span className="check" aria-hidden="true">+</span>;
-}
+type DemoKey = keyof typeof deploymentDemos;
 
 function getWhatsAppUrl(language: "id" | "en") {
-  const message = language === "id"
-    ? "Halo Kak Sendiko, saya ingin bertanya tentang hosting project saya."
-    : "Hi Sendiko, I'd like to ask about hosting my project.";
-
+  const message =
+    language === "id"
+      ? "Halo Kak Sendiko, saya ingin bertanya tentang hosting project saya."
+      : "Hi Sendiko, I would like to ask about hosting my project.";
   return `https://wa.me/6285171119432?text=${encodeURIComponent(message)}`;
 }
 
-function PricingTable({
-  title,
-  description,
-  plans,
-  language,
-}: {
-  title: string;
-  description: string;
-  plans: typeof apiPlans;
-  language: "id" | "en";
-}) {
-  return (
-    <article className="pricing-card">
-      <div className="pricing-card-header">
-        <div>
-          <p className="eyebrow">{title}</p>
-          <h3>{title}</h3>
-        </div>
-      </div>
-      <p className="pricing-description">{description}</p>
-      <div className="price-table-wrap">
-        <table className="price-table">
-          <thead>
-            <tr>
-              <th>{language === "id" ? "Resource" : "Resource"}</th>
-              <th>{language === "id" ? "Setup" : "Setup"}</th>
-              <th>{language === "id" ? "Bulanan" : "Monthly"}</th>
-              <th>Total*</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plans.map((plan) => (
-              <tr key={plan.range}>
-                <td>{plan.range}</td>
-                <td>Rp {plan.setup}</td>
-                <td>Rp {plan.monthly}</td>
-                <td className="total-price">
-                  <Link href={`/order?package=${plan.id}`} title={language === "id" ? "Pesan paket ini" : "Order this package"} style={{ color: "var(--green)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                    Rp {plan.total} <ArrowUpRight />
-                  </Link>
-                </td>
-              </tr>
-            ))}
-            <tr className="discuss-row">
-              <td>2GB+ / custom</td>
-              <td colSpan={3}>
-                <a href={getWhatsAppUrl(language)} target="_blank" rel="noopener noreferrer">
-                  {language === "id" ? "Diskusikan" : "Chat to discuss"} <ArrowUpRight />
-                </a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="table-note">{language === "id" ? "*Bulan pertama: setup + bulanan + dukungan DevOps (Rp 25K)" : "*First month: setup + monthly + DevOps support (Rp 25K)"}</p>
-    </article>
-  );
+function formatK(valueK: number) {
+  return `Rp ${new Intl.NumberFormat("id-ID").format(valueK * 1000)}`;
 }
 
 export default function Home() {
-  const [language, setLanguage] = useState<"id" | "en">("id");
-  const [demoStack, setDemoStack] = useState<"nextjs" | "laravel">("nextjs");
-  const isId = language === "id";
+  const { language, isId, setLanguage: switchLanguage } = useLanguage();
+  const [demoStack, setDemoStack] = useState<DemoKey>("nextjs");
+  const [selectedCategory, setSelectedCategory] = useState<StackCategoryKey>("javascript-api");
+  const [months, setMonths] = useState<number>(1);
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const activeDemo = deploymentDemos[demoStack];
+  const activeCatalog = catalog[selectedCategory];
 
   useEffect(() => {
-    const saved = localStorage.getItem("sendiko_lang") as "id" | "en" | null;
-    if (saved && (saved === "id" || saved === "en")) {
-      setLanguage(saved);
+    function onScroll() {
+      setScrolled(window.scrollY > 24);
     }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  function switchLanguage(lang: "id" | "en") {
-    setLanguage(lang);
-    try {
-      localStorage.setItem("sendiko_lang", lang);
-    } catch {}
-  }
-
   return (
-    <main>
-      <nav className="nav shell" aria-label="Main navigation">
-        <a className="brand" href="#top" aria-label="Sendiko Service Hosting home">
-          <span className="brand-mark">SSH</span>
-          <span className="brand-name">Sendiko Service Hosting</span>
-        </a>
-        <div className="nav-links">
-          <a href="#how-it-works">{isId ? "Cara kerja" : "How it works"}</a>
-          <a href="#pricing">{isId ? "Harga" : "Pricing"}</a>
-          <a href="#boundaries">{isId ? "Catatan penting" : "Fine print"}</a>
-          <Link href="/order">{isId ? "Pesan" : "Order"}</Link>
-          <Link href="/account">{isId ? "Akun" : "Account"}</Link>
-        </div>
-        <div className="nav-actions">
-          <div className="language-switcher" aria-label="Pilih bahasa / Choose language">
-            <button className={isId ? "active" : ""} onClick={() => switchLanguage("id")} type="button">ID</button>
-            <button className={!isId ? "active" : ""} onClick={() => switchLanguage("en")} type="button">EN</button>
-          </div>
-          <Link className="button button-small button-secondary" href="/account/login">{isId ? "Masuk" : "Sign in"}</Link>
-        </div>
-      </nav>
+    <div>
+      <header className="site-header" data-scrolled={scrolled || mobileMenuOpen}>
+        <nav className="shell site-nav" aria-label={isId ? "Navigasi utama" : "Main navigation"}>
+          <a className="brand brand-on-cobalt" href="#top" aria-label="Sendiko Service Hosting">
+            <span className="brand-mark" aria-hidden="true">
+              <span className="brand-mark-dot" />
+            </span>
+            <span>
+              Sendiko<span className="brand-middle"> Service</span> Hosting
+            </span>
+          </a>
 
-      <section className="hero shell" id="top">
-        <div className="hero-copy">
-          <h1>{isId ? <>Deploy <br /><span>tugas kuliah.</span><br />Tanpa pusing server.</> : <>Ship your<br /><span>assignment.</span><br />Skip the server.</>}</h1>
-          <p className="hero-lede">{isId ? "Layanan hosting lokal untuk project mahasiswa. Kamu bawa kodenya. Saya urus Docker, domain, database, dan kepanikan deployment sebelum presentasi." : "A small, local hosting service for student projects. You bring the code. I handle Docker, domains, databases, and the pre-presentation deployment panic."}</p>
-          <div className="hero-actions">
-            <Link className="button" href="/order">{isId ? "Pesan hosting" : "Order hosting"} <ArrowUpRight /></Link>
-            <a className="text-link" href="#pricing">{isId ? "Lihat harga" : "See pricing"} <span>↓</span></a>
+          <div className="site-nav-links">
+            <a href="#how-it-works">{isId ? "Cara kerja" : "How it works"}</a>
+            <a href="#pricing">{isId ? "Harga" : "Pricing"}</a>
+            <a href="#boundaries">{isId ? "Batasan" : "Boundaries"}</a>
+            <Link href="/order">{isId ? "Pesan" : "Order"}</Link>
+            <Link href="/account">{isId ? "Akun" : "Account"}</Link>
           </div>
-        </div>
 
-        <aside className="terminal-card" aria-label={isId ? "Contoh deployment container" : "Sample container deployment"}>
-          <div className="terminal-topbar">
-            <div className="terminal-tabs" role="tablist" aria-label="Stack preview">
+          <div className="site-nav-actions">
+            <div
+              className="segmented segmented-on-cobalt segmented-compact"
+              role="group"
+              aria-label={isId ? "Pilih bahasa" : "Choose language"}
+            >
               <button
                 type="button"
-                role="tab"
-                aria-selected={demoStack === "nextjs"}
-                className={demoStack === "nextjs" ? "active" : ""}
-                onClick={() => setDemoStack("nextjs")}
+                aria-pressed={isId}
+                onClick={() => switchLanguage("id")}
               >
-                {deploymentDemos.nextjs.tab}
+                ID
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={demoStack === "laravel"}
-                className={demoStack === "laravel" ? "active" : ""}
-                onClick={() => setDemoStack("laravel")}
+                aria-pressed={!isId}
+                onClick={() => switchLanguage("en")}
               >
-                {deploymentDemos.laravel.tab}
+                EN
               </button>
             </div>
-            <span className="terminal-live"><span className="live-dot" /> online</span>
+            <Link className="site-nav-signin" href="/account/login">
+              {isId ? "Masuk" : "Sign in"}
+            </Link>
+            <button
+              type="button"
+              className="mobile-menu-toggle"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              {mobileMenuOpen ? (isId ? "Tutup" : "Close") : "Menu"}
+            </button>
           </div>
-          <div className="terminal-body">
-            <div className="terminal-intro">
-              <span className="prompt">$</span>
-              <div>
-                <strong>{activeDemo.domain}</strong>
-                <span className="muted">{activeDemo.runtime}</span>
+        </nav>
+
+        {mobileMenuOpen && (
+          <div id="mobile-nav-drawer" className="mobile-drawer">
+            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Cara kerja" : "How it works"}
+            </a>
+            <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Harga" : "Pricing"}
+            </a>
+            <a href="#boundaries" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Batasan" : "Boundaries"}
+            </a>
+            <Link href="/order" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Pesan hosting" : "Order hosting"}
+            </Link>
+            <Link href="/account" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Akun saya" : "My account"}
+            </Link>
+            <Link href="/account/login" onClick={() => setMobileMenuOpen(false)}>
+              {isId ? "Masuk" : "Sign in"}
+            </Link>
+          </div>
+        )}
+      </header>
+
+      <main>
+        {/* Monumental Blueprint Hero + Wide Interactive Deployment Workbench */}
+        <section className="hero-stage blueprint-grid" id="top">
+          <div className="shell">
+            <div className="hero-header">
+              <h1 className="hero-title">
+                {isId
+                  ? "Deploy tugas kuliah tanpa urus server."
+                  : "Ship your student project without touching a server."}
+              </h1>
+              <p className="hero-lede">
+                {isId
+                  ? "Bawa repo GitHub-mu. Kami siapkan Docker, database, SSL, dan subdomain siap presentasi dari Bandung."
+                  : "Bring your GitHub repo. We configure Docker, databases, SSL, and a custom subdomain from Bandung."}
+              </p>
+              <div className="hero-cta-wrap">
+                <Link className="btn-primary" href="/order">
+                  {isId ? "Pesan hosting" : "Order hosting"} <span aria-hidden="true">↗</span>
+                </Link>
               </div>
-              <span className="healthy">200 OK</span>
             </div>
 
-            <div className="metric-grid">
-              <div>
-                <span>RAM</span>
-                <strong>{activeDemo.ram}</strong>
-                <span className="metric-line"><b style={{ width: activeDemo.ramPct }} /></span>
+            <div
+              className="workbench"
+              aria-label={isId ? "Pratinjau arsitektur deployment" : "Deployment architecture preview"}
+            >
+              <div className="workbench-topbar">
+                <div
+                  className="segmented"
+                  role="tablist"
+                  aria-label={isId ? "Pilih contoh stack" : "Choose stack preview"}
+                >
+                  {(Object.keys(deploymentDemos) as DemoKey[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={demoStack === key}
+                      onClick={() => setDemoStack(key)}
+                    >
+                      {deploymentDemos[key].tab}
+                    </button>
+                  ))}
+                </div>
+                <span className="workbench-domain tabular">{activeDemo.domain}</span>
               </div>
-              <div>
-                <span>Storage</span>
-                <strong>{activeDemo.disk}</strong>
-                <span className="metric-line"><b style={{ width: activeDemo.diskPct }} /></span>
+
+              <div className="workbench-grid">
+                <div className="workbench-visual-pane">
+                  <Image
+                    src="/images/blueprint-topology.jpg"
+                    alt={
+                      isId
+                        ? "Skema blueprint server homelab, container Docker, dan database"
+                        : "Cyanotype blueprint of homelab server, Docker containers, and database"
+                    }
+                    width={1280}
+                    height={720}
+                    priority
+                    className="workbench-blueprint-img"
+                  />
+                  <div className="workbench-route-strip">
+                    <div className="workbench-route-step">
+                      <span>{isId ? "Container" : "Container"}</span>
+                      <strong>{activeDemo.runtime}</strong>
+                    </div>
+                    <div className="workbench-route-step">
+                      <span>{isId ? "Database" : "Database"}</span>
+                      <strong>{activeDemo.database}</strong>
+                    </div>
+                    <div className="workbench-route-step">
+                      <span>{isId ? "Akses" : "Routing"}</span>
+                      <strong>{activeDemo.proxy}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="workbench-spec-pane">
+                  <div>
+                    <div className="workbench-metrics tabular">
+                      <div>
+                        <div className="metric-head">
+                          <span>RAM</span>
+                          <strong>{activeDemo.ram}</strong>
+                        </div>
+                        <span className="metric-track">
+                          <span className="metric-fill" style={{ width: activeDemo.ramPct }} />
+                        </span>
+                      </div>
+                      <div>
+                        <div className="metric-head">
+                          <span>Storage</span>
+                          <strong>{activeDemo.disk}</strong>
+                        </div>
+                        <span className="metric-track">
+                          <span
+                            className="metric-fill metric-fill-accent"
+                            style={{ width: activeDemo.diskPct }}
+                          />
+                        </span>
+                      </div>
+                    </div>
+
+                    <ol className="workbench-log-list tabular">
+                      {(isId ? activeDemo.logs : activeDemo.logsEn).map((entry) => (
+                        <li key={entry.step}>
+                          <span className="log-step-label">{entry.step}</span>
+                          <span className="log-step-text">{entry.text}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="workbench-foot tabular">
+                    <span className="workbench-foot-meta">
+                      {isId ? "Mulai dari " : "Starting at "}
+                      <strong>{isId ? activeDemo.monthly : activeDemo.monthlyEn}</strong>
+                      {isId ? " dari homelab Bandung" : " on Bandung homelab"}
+                    </span>
+                    <Link
+                      className="workbench-order-link"
+                      href={`/order?package=${activeDemo.packageId}`}
+                    >
+                      {isId ? "Pesan konfigurasi ini ↗" : "Order this setup ↗"}
+                    </Link>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+        </section>
 
-            <div className="terminal-log">
-              {activeDemo.logs.map((entry) => (
-                <p key={entry.time}>
-                  <span>{entry.time}</span>
-                  <b>{entry.tag}</b>
-                  {entry.text}
+        {/* How It Works — Asymmetric Studio Photograph + Hairline Steps */}
+        <section className="band paper-grid" id="how-it-works">
+          <div className="shell">
+            <h2 className="section-title">
+              {isId
+                ? "Dari repositori lokal ke tautan siap nilai."
+                : "From local code to a grading-ready link."}
+            </h2>
+            <p className="section-lead">
+              {isId
+                ? "Hosting tidak seharusnya menghabiskan waktu begadang sebelum sidang. Kirim repo dan tanggal presentasi, lalu fokus pada fitur yang dinilai dosen."
+                : "Hosting should not consume the night before your demo. Send your repository and deadline, then focus on the features your lecturer grades."}
+            </p>
+
+            <div className="handoff-grid">
+              <figure className="studio-figure">
+                <div className="studio-photo-frame">
+                  <Image
+                    src="/images/bandung-homelab.jpg"
+                    alt={
+                      isId
+                        ? "Node server homelab mini-PC di meja kerja di Bandung"
+                        : "Compact mini-PC homelab server nodes on a sunlit studio desk in Bandung"
+                    }
+                    width={1200}
+                    height={800}
+                    className="studio-photo"
+                  />
+                </div>
+                <figcaption className="studio-caption">
+                  {isId
+                    ? "Dijalankan secara lokal dari homelab di Bandung untuk tugas kuliah, demo aplikasi, dan proyek akhir."
+                    : "Run locally from a small homelab in Bandung for coursework, class demos, and final projects."}
+                </figcaption>
+              </figure>
+
+              <ol className="step-list">
+                <li className="step-row">
+                  <span className="step-index tabular">1.</span>
+                  <div>
+                    <h3>{isId ? "Kirim tautan repositori" : "Share your repository"}</h3>
+                    <p>
+                      {isId
+                        ? "Kirim repo GitHub beserta catatan singkat stack dan variabel lingkungan yang dipakai. Sudah memakai Dockerfile lebih baik, belum pun bisa dibantu."
+                        : "Send your GitHub link with a short note on your stack and environment variables. Containerized code is ideal, and minor cleanup is fine."}
+                    </p>
+                  </div>
+                </li>
+                <li className="step-row">
+                  <span className="step-index tabular">2.</span>
+                  <div>
+                    <h3>{isId ? "Kami bangun dan hubungkan" : "We containerize and wire it up"}</h3>
+                    <p>
+                      {isId
+                        ? "Kami urus konfigurasi Docker, satu container MySQL atau PostgreSQL, sertifikat SSL otomatis, serta routing ke subdomain custom."
+                        : "We configure Docker, provision one MySQL or PostgreSQL container, issue SSL certificates, and connect your custom subdomain."}
+                    </p>
+                  </div>
+                </li>
+                <li className="step-row">
+                  <span className="step-index tabular">3.</span>
+                  <div>
+                    <h3>{isId ? "Bagikan tautan saat presentasi" : "Share the live link"}</h3>
+                    <p>
+                      {isId
+                        ? "Kamu menerima URL HTTPS yang siap dibuka dosen penguji atau dicantumkan di portofolio, lengkap dengan pemantauan dasar selama masa aktif."
+                        : "You receive an HTTPS link ready for grading or your portfolio, backed by basic health checks throughout your active period."}
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div className="stack-line">
+              <strong>
+                {isId ? "Stack yang didukung di kelas:" : "Stacks supported in class:"}
+              </strong>
+              <span>Docker, Next.js, React, Node.js, Express, NestJS, Laravel, MySQL, PostgreSQL</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Interactive Pricing Catalog */}
+        <section className="band band-tinted" id="pricing">
+          <div className="shell">
+            <div className="pricing-header-row">
+              <div>
+                <h2 className="section-title">
+                  {isId
+                    ? "Harga jelas sesuai kapasitas project."
+                    : "Clear pricing for the capacity you need."}
+                </h2>
+                <p className="section-lead">
+                  {isId
+                    ? "Pilih stack dan durasi hosting untuk melihat total bulan pertama secara langsung, tanpa biaya tersembunyi."
+                    : "Pick your stack and hosting duration to preview your exact first-period total with zero hidden fees."}
                 </p>
-              ))}
+              </div>
             </div>
 
-            <div className="terminal-footer">
-              <span>{isId ? "Paket" : "Plan"}<b>{activeDemo.tier}</b></span>
-              <span>{isId ? "Server" : "Host"}<b>{activeDemo.region}</b></span>
+            <div className="pricing-controls">
+              <div
+                className="segmented"
+                role="tablist"
+                aria-label={isId ? "Pilih kategori stack" : "Choose stack category"}
+              >
+                {(Object.keys(catalog) as StackCategoryKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedCategory === key}
+                    onClick={() => setSelectedCategory(key)}
+                  >
+                    {catalog[key].label}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className="segmented tabular"
+                role="group"
+                aria-label={isId ? "Pilih durasi hosting" : "Choose hosting duration"}
+              >
+                {[1, 3, 6, 12].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={months === m}
+                    onClick={() => setMonths(m)}
+                  >
+                    {m} {isId ? "bln" : m === 1 ? "mo" : "mos"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pricing-sheet">
+              <div className="pricing-sheet-head">
+                <h3>{activeCatalog.label}</h3>
+                <p>{isId ? activeCatalog.descId : activeCatalog.descEn}</p>
+              </div>
+
+              <div className="spec-table-wrap">
+                <table className="spec-table tabular">
+                  <thead>
+                    <tr>
+                      <th>{isId ? "Kapasitas" : "Capacity"}</th>
+                      <th className="num">{isId ? "Setup Docker" : "Docker setup"}</th>
+                      <th className="num">{isId ? "Bulanan" : "Monthly"}</th>
+                      <th className="num">
+                        {isId
+                          ? `Total (${months} bln)*`
+                          : `Total (${months} ${months === 1 ? "mo" : "mos"})*`}
+                      </th>
+                      <th className="num">{isId ? "Tindakan" : "Action"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeCatalog.plans.map((plan) => {
+                      const totalK = plan.setupK + plan.monthlyK * months + 25;
+                      return (
+                        <tr key={plan.id}>
+                          <td>{plan.resource}</td>
+                          <td className="num">{formatK(plan.setupK)}</td>
+                          <td className="num">{formatK(plan.monthlyK)}</td>
+                          <td className="num price-total">{formatK(totalK)}</td>
+                          <td className="num">
+                            <Link
+                              className="table-action-link"
+                              href={`/order?package=${plan.id}&months=${months}`}
+                            >
+                              {isId ? "Pesan paket ↗" : "Order plan ↗"}
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    <tr>
+                      <td>{isId ? "2GB+ RAM / kebutuhan khusus" : "2GB+ RAM / custom specs"}</td>
+                      <td className="num" colSpan={3}>
+                        {isId
+                          ? "Diskusikan kapasitas database atau storage tambahan"
+                          : "Discuss extra database instances or larger storage"}
+                      </td>
+                      <td className="num">
+                        <a
+                          className="table-action-link"
+                          href={getWhatsAppUrl(language)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {isId ? "Chat WhatsApp ↗" : "Chat on WhatsApp ↗"}
+                        </a>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <p className="pricing-footnote tabular">
+              {isId
+                ? "*Total sudah termasuk biaya setup Docker satu kali, langganan bulanan sesuai durasi pilihan, dan dukungan DevOps awal Rp 25.000."
+                : "*Total includes one-time Docker setup, monthly hosting for the selected duration, and Rp 25,000 initial DevOps support."}
+            </p>
+
+            <div className="included-grid">
+              <div className="included-item">
+                <h3>{isId ? "Deployment Docker rapi" : "Clean Docker setup"}</h3>
+                <p>
+                  {isId
+                    ? "Build container dan konfigurasi variabel lingkungan terisolasi."
+                    : "Isolated container build and environment variable configuration."}
+                </p>
+              </div>
+              <div className="included-item">
+                <h3>{isId ? "Subdomain dan HTTPS" : "Subdomain and HTTPS"}</h3>
+                <p>
+                  {isId
+                    ? "Alamat custom dengan sertifikat SSL aktif otomatis."
+                    : "Custom project address with automatic SSL certificates."}
+                </p>
+              </div>
+              <div className="included-item">
+                <h3>{isId ? "Satu container database" : "One database container"}</h3>
+                <p>
+                  {isId
+                    ? "MySQL atau PostgreSQL terhubung langsung ke aplikasi."
+                    : "Dedicated MySQL or PostgreSQL instance wired to your app."}
+                </p>
+              </div>
+              <div className="included-item">
+                <h3>{isId ? "Pemantauan dasar" : "Basic health checks"}</h3>
+                <p>
+                  {isId
+                    ? "Pengecekan berkala agar aplikasi tetap siap saat presentasi."
+                    : "Routine checks so your app stays reachable for grading."}
+                </p>
+              </div>
             </div>
           </div>
-        </aside>
-      </section>
+        </section>
 
-      <section className="trust-strip">
-        <div className="shell trust-inner">
-          <span className="eyebrow">{isId ? "Mendukung stack yang biasa dipakai kuliah" : "Supports the stacks used in class"}</span>
-          <div className="stack-list"><span>Docker</span><span>Next.js</span><span>Laravel</span><span>Node.js</span><span>MySQL</span><span>PostgreSQL</span></div>
-        </div>
-      </section>
+        {/* Honest Boundaries — Deep Cobalt Chromatic Band */}
+        <section className="band band-cobalt blueprint-grid" id="boundaries">
+          <div className="shell">
+            <div className="boundaries-grid">
+              <div>
+                <h2 className="section-title">
+                  {isId
+                    ? "Jujur soal kapasitas dan jam dukungan."
+                    : "Honest about capacity and support hours."}
+                </h2>
+              </div>
 
-      <section className="section shell" id="how-it-works">
-        <div className="section-heading">
-          <div><p className="eyebrow">01 / {isId ? "Serah-terima" : "The handoff"}</p><h2>{isId ? <>Dari <em>“jalan di komputer saya”</em></> : <>From <em>“works on my machine”</em></>}<br />{isId ? <>menjadi <span>URL yang bisa dibuka.</span></> : <>to <span>works on a URL.</span></>}</h2></div>
-          <p>{isId ? "Hosting seharusnya menjadi bagian termudah dari project. Kirim repo, beri tahu deadline, lalu kembali mengerjakan hal yang benar-benar dinilai dosen." : "Hosting should be the easy part of your project. Send the repo, tell me the deadline, and get back to building what your lecturer actually grades."}</p>
-        </div>
-        <div className="steps">
-          {isId ? <>
-            <div className="step"><span className="step-number">01</span><h3>Kirim repo</h3><p>Bagikan repo GitHub dan catatan singkat tentang stack-mu. Sudah pakai container lebih baik; sedikit berantakan masih oke.</p></div>
-            <div className="step"><span className="step-number">02</span><h3>Saya buat bisa diakses</h3><p>Setup Docker, environment variables, koneksi database, SSL, dan subdomain custom. Semua ditangani.</p></div>
-            <div className="step"><span className="step-number">03</span><h3>Bagikan link-nya</h3><p>Dapatkan URL live untuk presentasi, penilaian, atau portfolio. Health check dasar membantu menjaganya tetap online.</p></div>
-          </> : <>
-            <div className="step"><span className="step-number">01</span><h3>Send the repo</h3><p>Share your GitHub repo and a short note about your stack. Containerized is ideal; a little messy is okay.</p></div>
-            <div className="step"><span className="step-number">02</span><h3>I make it reachable</h3><p>Docker setup, environment variables, database connection, SSL, and a custom subdomain. Handled.</p></div>
-            <div className="step"><span className="step-number">03</span><h3>You share the link</h3><p>Get a live URL for your presentation, grading, or portfolio. Basic health checks keep it there.</p></div>
-          </>}
-        </div>
-      </section>
-
-      <section className="section pricing-section" id="pricing">
-        <div className="shell">
-          <div className="section-heading pricing-heading">
-            <div><p className="eyebrow">02 / {isId ? "Harga transparan" : "Transparent pricing"}</p><h2>{isId ? "Bayar berdasarkan" : "Pay for the"}<br /><span>{isId ? "resource, bukan gimik." : "resources, not extras."}</span></h2></div>
-            <p>{isId ? "Semua harga dalam ribuan Rupiah. Pilih kapasitas RAM dan storage yang sesuai dengan project-mu, lalu kita konfirmasi detailnya." : "All prices in thousands of Indonesian Rupiah. Pick the RAM and storage capacity that fits your project and we'll confirm the details."}</p>
-          </div>
-          <div className="pricing-grid">
-            <PricingTable title="JavaScript API" description={isId ? "Express, NestJS, Fastify, dan lainnya." : "Express, NestJS, Fastify, and friends."} plans={apiPlans} language={language} />
-            <PricingTable title="Laravel API" description={isId ? "Hosting API PHP dengan setup Docker yang rapi." : "PHP API hosting with a clean Docker setup."} plans={laravelPlans} language={language} />
-            <PricingTable title="JavaScript Website" description={isId ? "Next.js, React, dan website JavaScript lainnya." : "Next.js, React, and other JavaScript sites."} plans={javascriptWebsitePlans} language={language} />
-            <PricingTable title="Laravel Website" description={isId ? "Website Laravel dengan setup Docker yang rapi." : "Laravel websites with a clean Docker setup."} plans={laravelWebsitePlans} language={language} />
-          </div>
-          <div className="included-bar"><span className="eyebrow">{isId ? "Termasuk di setiap project" : "Included in every project"}</span><span><Check /> {isId ? "Deployment Docker" : "Docker deployment"}</span><span><Check /> {isId ? "Subdomain custom" : "Custom subdomain"}</span><span><Check /> {isId ? "1 container database" : "1 database container"}</span><span><Check /> {isId ? "Health check dasar" : "Basic health checks"}</span></div>
-        </div>
-      </section>
-
-      <section className="section shell" id="boundaries">
-        <div className="boundary-card">
-          <div><p className="eyebrow">03 / {isId ? "Catatan penting" : "The fine print"}</p><h2>{isId ? "Hosting yang baik punya" : "Good hosting has"}<br /><span>{isId ? "batasan." : "boundaries."}</span></h2></div>
-          <div className="boundary-copy"><p>{isId ? "Ini homelab untuk tugas, demo, dan final project—bukan infrastruktur perbankan. Uptime bersifat best-effort dan layanan ini dirancang untuk periode penilaianmu." : "This is a homelab built for assignments, demos, and final projects—not banking infrastructure. Uptime is best-effort, and the service is designed around your grading window."}</p><p>{isId ? "Biaya setup mengasumsikan kode bisa di-build. Debugging logika aplikasi, membenahi repo yang rusak, atau perbaikan darurat malam sebelum deadline adalah pembicaraan terpisah." : "The setup fee assumes your code can build. Debugging application logic, rewriting broken repositories, or emergency fixes the night before a deadline are separate conversations."}</p><p className="support-boundary"><strong>{isId ? "Dukungan personal: 06.00–18.00 WIB." : "Personal support: 06:00–18:00 WIB."}</strong> {isId ? "Pesan di luar jam tersebut akan dibalas pada jam operasional berikutnya." : "Messages outside these hours will be answered during the next support window."}</p></div>
-        </div>
-      </section>
-
-      <section className="cta-section shell" id="contact">
-        <div className="cta-grid">
-          <div><p className="eyebrow">{isId ? "Siap kapan saja" : "Ready when you are"}</p><h2>{isId ? "Project-mu layak punya" : "Your project deserves"}<br /><span>{isId ? "URL live." : "a live URL."}</span></h2></div>
-          <div className="cta-action">
-            <p>{isId ? "Ceritakan apa yang sedang kamu buat, kapan deadline-nya, dan di mana repo-nya." : "Tell me what you're building, when it's due, and where the repo lives."}</p>
-            <div style={{ display: "flex", alignItems: "center", gap: "24px", flexWrap: "wrap" }}>
-              <Link className="button" href="/order">{isId ? "Pesan online" : "Order online"} <ArrowUpRight /></Link>
-              <a className="text-link" href={getWhatsAppUrl(language)} target="_blank" rel="noopener noreferrer">{isId ? "Chat via WhatsApp" : "Chat on WhatsApp"} <span>↗</span></a>
+              <div className="boundaries-prose">
+                <p>
+                  {isId
+                    ? "Layanan ini berjalan di homelab untuk tugas kuliah, demo, dan proyek akhir, bukan infrastruktur komersial atau perbankan. Uptime bersifat best-effort dan dirancang untuk periode penilaianmu."
+                    : "This service runs on a homelab built for coursework, demos, and final projects, not commercial banking infrastructure. Uptime is best-effort and designed around your grading window."}
+                </p>
+                <p>
+                  {isId
+                    ? "Biaya setup mengasumsikan kode sudah bisa di-build. Perbaikan logika aplikasi, pembenahan struktur repo yang rusak, atau perbaikan darurat malam sebelum deadline dibahas terpisah."
+                    : "The setup fee assumes your codebase can build. Debugging application logic, rewriting broken repository structures, or last-minute fixes the night before a deadline are separate conversations."}
+                </p>
+                <p className="support-window tabular">
+                  <strong>
+                    {isId
+                      ? "Jam dukungan personal: 06.00 hingga 18.00 WIB."
+                      : "Personal support hours: 06:00 to 18:00 WIB."}
+                  </strong>{" "}
+                  {isId
+                    ? "Pesan yang masuk di luar jam tersebut akan dibalas pada jam operasional berikutnya."
+                    : "Messages received outside these hours are answered during the next support window."}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer className="footer shell"><a className="brand" href="#top" aria-label="Sendiko Service Hosting home"><span className="brand-mark">SSH</span><span className="brand-name">Sendiko Service Hosting</span></a><span>{isId ? "Hosting mahasiswa, dari sebuah kamar kecil di Bandung." : "Student hosting, from a small room in Bandung."}</span><span className="footer-code">Bandung, ID · 2025</span></footer>
-    </main>
+        {/* Closing CTA + Footer */}
+        <section className="band" id="contact">
+          <div className="shell">
+            <div className="closing-grid">
+              <div>
+                <h2 className="section-title">
+                  {isId
+                    ? "Siap menayangkan project semester ini?"
+                    : "Ready to put your project online?"}
+                </h2>
+              </div>
+              <div className="closing-action">
+                <p>
+                  {isId
+                    ? "Pilih paket dan durasi lewat formulir pemesanan, atau langsung tanyakan detail repo kamu lewat "
+                    : "Pick a package and duration through the order form, or ask about your repository directly on "}
+                  <a
+                    className="inline-link"
+                    href={getWhatsAppUrl(language)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    WhatsApp
+                  </a>
+                  .
+                </p>
+                <Link className="btn-primary" href="/order">
+                  {isId ? "Pesan hosting sekarang" : "Order hosting now"}{" "}
+                  <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
+            </div>
+
+            <footer className="site-footer">
+              <a className="brand" href="#top" aria-label="Sendiko Service Hosting">
+                <span className="brand-mark" aria-hidden="true">
+                  <span className="brand-mark-dot" />
+                </span>
+                <span>Sendiko Service Hosting</span>
+              </a>
+              <span>
+                {isId
+                  ? "Hosting project mahasiswa dari Bandung, Indonesia."
+                  : "Student project hosting from Bandung, Indonesia."}
+              </span>
+              <div className="footer-links">
+                <Link href="/order">{isId ? "Pesan" : "Order"}</Link>
+                <Link href="/account">{isId ? "Akun" : "Account"}</Link>
+                <a
+                  href={getWhatsAppUrl(language)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            </footer>
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

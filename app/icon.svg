@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title>SSH</title>
-  <rect width="64" height="64" rx="8" fill="#6366f1"/>
-  <path d="M10 19h8l6 13-6 13h-8l6-13-6-13Zm17 0h8l6 13-6 13h-8l6-13-6-13Zm17 0h8l6 13-6 13h-8l6-13-6-13Z" fill="#fff"/>
+  <title>Sendiko Service Hosting</title>
+  <rect width="64" height="64" rx="10" fill="#0B2561"/>
+  <path d="M16 20h10v4H20v16h6v4H16V20Zm22 0h10v24H38v-4h6V24h-6v-4Z" fill="#F5F8FF"/>
+  <rect x="28" y="28" width="8" height="8" rx="1.5" fill="#E04F16"/>
 </svg>

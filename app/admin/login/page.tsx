@@ -22,7 +22,11 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ username, password }),
       });
       if (!response.ok) {
-        setError(response.status === 503 ? "Admin account is not configured." : "Invalid username or password.");
+        setError(
+          response.status === 503
+            ? "Admin account is not configured."
+            : "Invalid username or password.",
+        );
         return;
       }
       router.push("/admin");
@@ -35,21 +39,59 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="login-shell">
-      <section className="login-card">
-        <Link className="brand login-brand" href="/">
-          <span className="brand-mark">SSH</span>
-          <span className="brand-name">Sendiko Service Hosting</span>
-        </Link>
-        <p className="eyebrow">private workspace / sign in</p>
-        <h1>Welcome back.</h1>
-        <p className="login-copy">Sign in to manage your packages and client records.</p>
-        <form className="admin-form login-form" onSubmit={submit}>
-          <label>username<input autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} /></label>
-          <label>password<input autoComplete="current-password" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-          {error && <p className="login-error" role="alert">{error}</p>}
-          <button className="admin-primary-button" disabled={isLoading} type="submit">{isLoading ? "signing in..." : "sign in"} <span>↗</span></button>
+    <main className="auth-shell blueprint-grid">
+      <section className="auth-card">
+        <div className="auth-top">
+          <Link className="brand" href="/">
+            <span className="brand-mark" aria-hidden="true">
+              <span className="brand-mark-dot" />
+            </span>
+            <span>Sendiko Admin</span>
+          </Link>
+        </div>
+
+        <h1>Admin workspace</h1>
+        <p className="auth-copy">
+          Sign in to manage hosting packages, clients, invoices, and orders.
+        </p>
+
+        <form className="field-grid" onSubmit={submit}>
+          <label className="field-label">
+            Username
+            <input
+              autoComplete="username"
+              required
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </label>
+          <label className="field-label">
+            Password
+            <input
+              autoComplete="current-password"
+              required
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+
+          {error && (
+            <p className="alert-error" role="alert" style={{ marginBottom: 0 }}>
+              {error}
+            </p>
+          )}
+
+          <button className="btn-primary" disabled={isLoading} type="submit" style={{ width: "100%" }}>
+            {isLoading ? "Signing in..." : "Sign in"} <span aria-hidden="true">↗</span>
+          </button>
         </form>
+
+        <div className="auth-footer">
+          <Link href="/" style={{ color: "var(--muted)" }}>
+            Back to public site
+          </Link>
+        </div>
       </section>
     </main>
   );

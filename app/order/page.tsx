@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { packageSeed, type PackageRecord } from "../../lib/seed-data";
+import { useLanguage } from "../../lib/use-language";
 
 type CustomerInfo = {
   id: string;
@@ -44,6 +45,8 @@ type OrderResult = {
   };
 };
 
+const allowedDurations = [1, 3, 6, 12] as const;
+
 function formatIDR(amount: number) {
   return `Rp ${new Intl.NumberFormat("id-ID").format(amount)}`;
 }
@@ -51,14 +54,18 @@ function formatIDR(amount: number) {
 function OrderFormContent() {
   const searchParams = useSearchParams();
   const initialPackageParam = searchParams.get("package");
+  const initialMonthsParam = Number(searchParams.get("months"));
 
   const [packages, setPackages] = useState<PackageRecord[]>(packageSeed);
   const [selectedPackageId, setSelectedPackageId] = useState<string>(
     initialPackageParam || packageSeed[0].id,
   );
-  const [durationMonths, setDurationMonths] = useState<number>(1);
+  const [durationMonths, setDurationMonths] = useState<number>(
+    allowedDurations.includes(initialMonthsParam as (typeof allowedDurations)[number])
+      ? initialMonthsParam
+      : 1,
+  );
 
-  // Visitor vs Customer state
   const [customer, setCustomer] = useState<CustomerInfo | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -71,25 +78,8 @@ function OrderFormContent() {
   const [completedOrder, setCompletedOrder] = useState<OrderResult | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Language state
-  const [language, setLanguage] = useState<"id" | "en">("id");
-  const isId = language === "id";
+  const { isId, setLanguage: switchLanguage } = useLanguage();
 
-  useEffect(() => {
-    const saved = localStorage.getItem("sendiko_lang") as "id" | "en" | null;
-    if (saved && (saved === "id" || saved === "en")) {
-      setLanguage(saved);
-    }
-  }, []);
-
-  function switchLanguage(lang: "id" | "en") {
-    setLanguage(lang);
-    try {
-      localStorage.setItem("sendiko_lang", lang);
-    } catch { }
-  }
-
-  // Check if visitor is logged in
   useEffect(() => {
     async function checkAuth() {
       try {
@@ -127,19 +117,10 @@ function OrderFormContent() {
     loadPackages();
   }, []);
 
-  // Update selected package if param changes
-  useEffect(() => {
-    if (initialPackageParam && packages.some((p) => p.id === initialPackageParam)) {
-      setSelectedPackageId(initialPackageParam);
-    }
-  }, [initialPackageParam, packages]);
-
-  // Selected package details
   const selectedPackage = useMemo(() => {
     return packages.find((p) => p.id === selectedPackageId) || packages[0];
   }, [packages, selectedPackageId]);
 
-  // Pricing calculations
   const setupFee = selectedPackage.setupPrice * 1000;
   const monthlyFee = selectedPackage.monthlyPrice * 1000 * durationMonths;
   const devopsFee = 25000;
@@ -183,7 +164,12 @@ function OrderFormContent() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || (isId ? "Gagal memproses pesanan. Silakan coba lagi." : "Unable to process order. Please try again."));
+        setError(
+          data.error ||
+            (isId
+              ? "Gagal memproses pesanan. Silakan coba lagi."
+              : "Unable to process order. Please try again."),
+        );
         return;
       }
 
@@ -191,7 +177,11 @@ function OrderFormContent() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       console.error(err);
-      setError(isId ? "Terjadi kesalahan jaringan. Silakan coba lagi." : "Network error. Please try again.");
+      setError(
+        isId
+          ? "Terjadi kesalahan jaringan. Silakan coba lagi."
+          : "Network error. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -225,404 +215,443 @@ Please confirm and proceed with deployment setup. Thank you!`;
     return `https://wa.me/6285171119432?text=${encodeURIComponent(text)}`;
   }
 
-  if (completedOrder) {
-    return (
-      <main className="order-shell">
-        <div className="order-success-card">
-          <span style={{ fontSize: "36px", color: "var(--green)" }}>✔</span>
-          <p className="eyebrow" style={{ color: "var(--green)", marginTop: "12px" }}>
-            {isId ? "Pesanan Berhasil Dibuat" : "Order Created Successfully"}
-          </p>
-          <h1>{isId ? "Terima kasih atas pesananmu!" : "Thank you for your order!"}</h1>
-          <p className="login-copy">
-            {isId
-              ? "Permintaan deployment hosting-mu telah tercatat. Silakan lakukan transfer bank di bawah ini untuk memulai proses deployment server."
-              : "Your hosting deployment request has been registered. Please complete the bank transfer below to proceed with server deployment."}
-          </p>
-
-          <div className="order-ref-pill">
-            {isId ? "ID PESANAN" : "ORDER ID"}: {completedOrder.order.id}
-          </div>
-
-          <div className="payment-box" style={{ textAlign: "left", marginBottom: "24px" }}>
-            <div className="payment-box-header">
-              <strong style={{ fontSize: "14px" }}>{isId ? "Instruksi Transfer" : "Transfer Instruction"}</strong>
-              <span className="payment-tag">Bank Jago</span>
-            </div>
-
-            <div className="payment-details-row">
-              <span>{isId ? "Nama Bank:" : "Bank Name:"}</span>
-              <strong>{completedOrder.paymentDetails.bankName} ({isId ? "Kode" : "Code"}: {completedOrder.paymentDetails.bankCode})</strong>
-            </div>
-
-            <div className="payment-details-row">
-              <span>{isId ? "Nomor Rekening:" : "Account Number:"}</span>
-              <strong style={{ letterSpacing: "1px" }}>{completedOrder.paymentDetails.accountNumber}</strong>
-            </div>
-
-            <div className="payment-details-row">
-              <span>{isId ? "Atas Nama:" : "Account Holder:"}</span>
-              <strong>{completedOrder.paymentDetails.accountHolder}</strong>
-            </div>
-
-            <div className="payment-details-row" style={{ marginTop: "12px", paddingTop: "12px", borderTop: "1px dashed var(--line)" }}>
-              <span>{isId ? "Total yang Harus Ditransfer:" : "Total Amount to Transfer:"}</span>
-              <strong style={{ color: "var(--green)", fontSize: "16px" }}>{formatIDR(completedOrder.order.totalAmount)}</strong>
-            </div>
-
-            <button
-              onClick={handleCopyAccount}
-              type="button"
-              className="admin-secondary-button"
-              style={{ width: "100%", marginTop: "12px", textAlign: "center" }}
-            >
-              {copied
-                ? (isId ? "Tersalin ke Clipboard!" : "Copied to Clipboard!")
-                : (isId ? "Salin Nomor Rekening" : "Copy Account Number")}
-            </button>
-          </div>
-
-          <div style={{ display: "grid", gap: "12px" }}>
-            {completedOrder.invoice && (
-              <Link
-                href={`/invoice/${completedOrder.invoice.id}?token=${completedOrder.invoice.shareToken}`}
-                className="button"
-                style={{ justifyContent: "center" }}
-              >
-                {isId ? `Lihat / Cetak Invoice (${completedOrder.invoice.invoiceNumber})` : `View / Print Invoice (${completedOrder.invoice.invoiceNumber})`} <span>↗</span>
-              </Link>
-            )}
-
-            <a
-              href={getOrderWhatsAppUrl(completedOrder)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="button button-secondary"
-              style={{ justifyContent: "center" }}
-            >
-              {isId ? "Konfirmasi Transfer via WhatsApp" : "Confirm Transfer via WhatsApp"} <span>↗</span>
-            </a>
-
-            {customer ? (
-              <Link href="/account" className="admin-secondary-button" style={{ textAlign: "center", lineHeight: "36px" }}>
-                {isId ? "Lihat di Dashboard Akun Saya ↗" : "View in My Account Dashboard ↗"}
-              </Link>
-            ) : (
-              <Link href="/" className="admin-secondary-button" style={{ textAlign: "center", lineHeight: "36px" }}>
-                {isId ? "← Kembali ke Beranda" : "← Return to Home"}
-              </Link>
-            )}
-          </div>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <div className="account-wrapper">
-      {/* Navigation Bar */}
-      <header className="account-topbar">
-        <div className="account-topbar-inner">
-          <Link className="brand" href="/">
-            <span className="brand-mark">SSH</span>
-            <span className="brand-name">Sendiko Service Hosting</span>
+    <div className="app-shell paper-grid">
+      <header className="app-topbar">
+        <div className="app-topbar-inner">
+          <Link className="brand brand-on-cobalt" href="/">
+            <span className="brand-mark" aria-hidden="true">
+              <span className="brand-mark-dot" />
+            </span>
+            <span>Sendiko Service Hosting</span>
           </Link>
 
-          <div className="account-user-action">
-            <div className="language-switcher" aria-label={isId ? "Pilih bahasa" : "Choose language"}>
-              <button className={isId ? "active" : ""} onClick={() => switchLanguage("id")} type="button">ID</button>
-              <button className={!isId ? "active" : ""} onClick={() => switchLanguage("en")} type="button">EN</button>
+          <div className="app-topbar-actions">
+            <div
+              className="segmented segmented-on-cobalt segmented-compact"
+              role="group"
+              aria-label={isId ? "Pilih bahasa" : "Choose language"}
+            >
+              <button type="button" aria-pressed={isId} onClick={() => switchLanguage("id")}>
+                ID
+              </button>
+              <button type="button" aria-pressed={!isId} onClick={() => switchLanguage("en")}>
+                EN
+              </button>
             </div>
-            <Link href="/" className="admin-preview-link">
-              {isId ? "← Kembali ke Website" : "← Back to Site"}
+
+            <Link href="/" className="topbar-link">
+              {isId ? "Kembali ke beranda" : "Back to home"}
             </Link>
 
             {customer ? (
-              <Link href="/account" className="admin-status" style={{ border: "1px solid var(--indigo)", color: "var(--foreground)" }}>
-                {isId ? "Akun: " : "Account: "}{customer.name} ↗
+              <Link href="/account" className="topbar-link">
+                {customer.name} ↗
               </Link>
             ) : (
-              <Link href="/account/login" className="admin-preview-link" style={{ color: "var(--indigo)" }}>
-                {isId ? "Masuk ↗" : "Sign In ↗"}
+              <Link href="/account/login" className="topbar-link">
+                {isId ? "Masuk" : "Sign in"}
               </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="order-shell">
-        <div>
-          <p className="eyebrow">{isId ? "Hosting Homelab / Buat Pesanan" : "Homelab Hosting / Place An Order"}</p>
-          <h1 style={{ fontSize: "clamp(30px, 4.5vw, 42px)", margin: "8px 0 12px" }}>
-            {isId ? "Deploy project kuliahmu." : "Deploy your project."}
-          </h1>
-          <p style={{ color: "var(--muted)", fontSize: "14px", margin: 0, maxWidth: "600px", lineHeight: "1.6" }}>
-            {isId
-              ? "Pilih stack teknologi, kapasitas resource, dan durasi hosting. Dapatkan subdomain custom dan container live siap untuk demo dan penilaian."
-              : "Select your preferred stack, resource capacity, and duration. You'll receive your custom domain and live container ready for your final presentation."}
-          </p>
-        </div>
+      {completedOrder ? (
+        <main className="order-container">
+          <section className="order-success-sheet">
+            <h1>{isId ? "Pesanan hosting diterima." : "Hosting order received."}</h1>
+            <p className="section-lead">
+              {isId
+                ? "Permintaan deployment kamu sudah tercatat. Selesaikan transfer bank di bawah ini agar setup container bisa segera dimulai."
+                : "Your deployment request is registered. Complete the bank transfer below so container setup can begin."}
+            </p>
 
-        <form onSubmit={handleSubmit} className="order-layout">
-          {/* Main Form Fields */}
-          <div className="order-form-section">
-            {/* Contact / Identity Section */}
-            <div className="order-panel">
-              <span className="eyebrow">{isId ? "Langkah 01 / Informasi Kontak" : "Step 01 / Contact Information"}</span>
-              <h2 className="order-panel-title">{isId ? "Informasi Customer" : "Customer Information"}</h2>
-              <p className="order-panel-desc">
-                {customer
-                  ? (isId ? "Kamu sedang masuk. Pesanan ini akan otomatis terhubung ke akun customer-mu." : "You are logged in. This order will automatically link to your customer account.")
-                  : (isId ? "Masukkan data kontak agar kami dapat mengirimkan kredensial deployment." : "Enter your contact details so we can reach you with deployment credentials.")}
-              </p>
+            <div className="order-ref-line tabular">
+              {isId ? "ID Pesanan: " : "Order ID: "}
+              {completedOrder.order.id}
+            </div>
 
-              {customer && (
-                <div className="order-badge-registered">
-                  <span>✔ {isId ? "Masuk sebagai" : "Signed in as"} <strong>{customer.name}</strong> ({customer.email})</span>
-                  <Link href="/account" style={{ color: "var(--indigo)", textDecoration: "underline" }}>
-                    {isId ? "Kelola Profil" : "Manage Profile"}
-                  </Link>
-                </div>
+            <div className="bank-details-list tabular">
+              <div className="bank-row">
+                <span>{isId ? "Nama bank" : "Bank name"}</span>
+                <strong>
+                  {completedOrder.paymentDetails.bankName} ({isId ? "Kode" : "Code"}:{" "}
+                  {completedOrder.paymentDetails.bankCode})
+                </strong>
+              </div>
+              <div className="bank-row">
+                <span>{isId ? "Nomor rekening" : "Account number"}</span>
+                <strong>{completedOrder.paymentDetails.accountNumber}</strong>
+              </div>
+              <div className="bank-row">
+                <span>{isId ? "Atas nama" : "Account holder"}</span>
+                <strong>{completedOrder.paymentDetails.accountHolder}</strong>
+              </div>
+              <div className="bank-row" style={{ borderTop: "1px solid var(--line)", paddingTop: "10px" }}>
+                <span>{isId ? "Total transfer" : "Total transfer"}</span>
+                <strong style={{ color: "var(--cobalt)" }}>
+                  {formatIDR(completedOrder.order.totalAmount)}
+                </strong>
+              </div>
+            </div>
+
+            <div className="success-actions">
+              <button type="button" className="btn-secondary" onClick={handleCopyAccount}>
+                {copied
+                  ? isId
+                    ? "Nomor rekening tersalin"
+                    : "Account number copied"
+                  : isId
+                    ? "Salin nomor rekening"
+                    : "Copy account number"}
+              </button>
+
+              {completedOrder.invoice && (
+                <Link
+                  href={`/invoice/${completedOrder.invoice.id}?token=${completedOrder.invoice.shareToken}`}
+                  className="btn-primary"
+                >
+                  {isId
+                    ? `Lihat atau cetak invoice (${completedOrder.invoice.invoiceNumber})`
+                    : `View or print invoice (${completedOrder.invoice.invoiceNumber})`}{" "}
+                  <span aria-hidden="true">↗</span>
+                </Link>
               )}
 
-              <div className="admin-form" style={{ marginTop: 0 }}>
-                <label>
-                  {isId ? "Nama Lengkap" : "Full Name"}
-                  <input
-                    required
-                    placeholder={isId ? "contoh: Ahmad Fauzi" : "e.g. Ahmad Fauzi"}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    disabled={!!customer}
-                    style={customer ? { opacity: 0.8, cursor: "not-allowed" } : {}}
-                  />
-                </label>
+              <a
+                href={getOrderWhatsAppUrl(completedOrder)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-cobalt"
+              >
+                {isId ? "Konfirmasi transfer via WhatsApp" : "Confirm transfer via WhatsApp"}{" "}
+                <span aria-hidden="true">↗</span>
+              </a>
 
-                <label>
-                  {isId ? "Alamat Email Kontak" : "Contact Email"}
-                  <input
-                    required
-                    type="email"
-                    placeholder={isId ? "contoh: ahmad.fauzi@student.ac.id" : "e.g. ahmad.fauzi@student.ac.id"}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={!!customer}
-                    style={customer ? { opacity: 0.8, cursor: "not-allowed" } : {}}
-                  />
-                </label>
+              <Link
+                href={customer ? "/account" : "/"}
+                className="inline-link"
+                style={{ justifySelf: "center", marginTop: "6px" }}
+              >
+                {customer
+                  ? isId
+                    ? "Buka dashboard akun saya"
+                    : "Open my account dashboard"
+                  : isId
+                    ? "Kembali ke beranda"
+                    : "Return to home"}
+              </Link>
+            </div>
+          </section>
+        </main>
+      ) : (
+        <main className="order-container">
+          <div className="page-intro">
+            <h1>{isId ? "Pesan hosting project" : "Order project hosting"}</h1>
+            <p>
+              {isId
+                ? "Pilih stack, kapasitas resource, dan durasi hosting. Subdomain custom serta container database disiapkan setelah konfirmasi."
+                : "Choose your stack, resource allocation, and duration. Your custom subdomain and database container are provisioned after confirmation."}
+            </p>
+          </div>
 
-                {!customer && !loadingAuth && (
-                  <p style={{ color: "var(--muted)", fontSize: "11px", margin: "4px 0 0", fontFamily: "var(--font-geist-mono), monospace" }}>
-                    {isId ? "Sudah punya akun? " : "Already have an account? "}
-                    <Link href="/account/login" style={{ color: "var(--indigo)" }}>
-                      {isId ? "Masuk ↗" : "Sign in ↗"}
+          <form onSubmit={handleSubmit} className="order-layout">
+            <div className="order-sheet">
+              {/* 1. Contact Info */}
+              <div className="order-section">
+                <h2 className="order-section-title">
+                  {isId ? "1. Informasi kontak" : "1. Contact information"}
+                </h2>
+                <p className="order-section-desc">
+                  {customer
+                    ? isId
+                      ? "Pesanan ini otomatis terhubung ke akun customer kamu."
+                      : "This order links automatically to your signed-in customer account."
+                    : isId
+                      ? "Masukkan kontak aktif untuk menerima invoice dan detail deployment."
+                      : "Enter active contact details to receive your invoice and deployment details."}
+                </p>
+
+                {customer && (
+                  <div className="signed-in-banner">
+                    <span>
+                      {isId ? "Masuk sebagai " : "Signed in as "}
+                      <strong>{customer.name}</strong> ({customer.email})
+                    </span>
+                    <Link href="/account" className="inline-link">
+                      {isId ? "Kelola profil" : "Manage profile"}
                     </Link>
-                    {isId ? " untuk menghubungkan deployment ini ke dashboard-mu." : " to link this deployment to your dashboard."}
-                  </p>
+                  </div>
                 )}
+
+                <div className="field-grid">
+                  <label className="field-label">
+                    {isId ? "Nama lengkap" : "Full name"}
+                    <input
+                      required
+                      placeholder={isId ? "Contoh: Ahmad Fauzi" : "e.g. Ahmad Fauzi"}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      disabled={!!customer}
+                    />
+                  </label>
+
+                  <label className="field-label">
+                    {isId ? "Alamat email" : "Contact email"}
+                    <input
+                      required
+                      type="email"
+                      placeholder="ahmad.fauzi@student.ac.id"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={!!customer}
+                    />
+                  </label>
+
+                  {!customer && !loadingAuth && (
+                    <p style={{ color: "var(--muted)", fontSize: "var(--text-sm)", margin: 0 }}>
+                      {isId ? "Sudah punya akun? " : "Already have an account? "}
+                      <Link href="/account/login" className="inline-link">
+                        {isId ? "Masuk" : "Sign in"}
+                      </Link>
+                      {isId
+                        ? " untuk menghubungkan pesanan ini ke dashboard."
+                        : " to connect this order to your dashboard."}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
 
-            {/* Project Details Section */}
-            <div className="order-panel">
-              <span className="eyebrow">{isId ? "Langkah 02 / Detail Project" : "Step 02 / Project Details"}</span>
-              <h2 className="order-panel-title">{isId ? "Apa yang akan kamu deploy?" : "What are you deploying?"}</h2>
-              <p className="order-panel-desc">{isId ? "Beritahu kami nama project atau tugas yang akan kamu hosting." : "Tell us what project or assignment you are hosting."}</p>
+              {/* 2. Project Details */}
+              <div className="order-section">
+                <h2 className="order-section-title">
+                  {isId ? "2. Detail project" : "2. Project details"}
+                </h2>
+                <p className="order-section-desc">
+                  {isId
+                    ? "Tuliskan nama tugas atau project beserta tautan repositori bila sudah siap."
+                    : "Tell us the project name and optional repository link or stack notes."}
+                </p>
 
-              <div className="admin-form" style={{ marginTop: 0 }}>
-                <label>
-                  {isId ? "Nama Project / Tugas Kuliah" : "Project / Assignment Name"}
-                  <input
-                    required
-                    placeholder={isId ? "contoh: Sistem Informasi Manajemen Perpustakaan" : "e.g. Library Management Information System"}
-                    value={project}
-                    onChange={(e) => setProject(e.target.value)}
-                  />
-                </label>
+                <div className="field-grid">
+                  <label className="field-label">
+                    {isId ? "Nama project atau tugas kuliah" : "Project or assignment name"}
+                    <input
+                      required
+                      placeholder={
+                        isId
+                          ? "Contoh: Sistem Informasi Perpustakaan"
+                          : "e.g. Library Management System"
+                      }
+                      value={project}
+                      onChange={(e) => setProject(e.target.value)}
+                    />
+                  </label>
 
-                <label>
-                  {isId ? "URL Repository atau Catatan Stack (Opsional)" : "Repository URL or Stack Notes (Optional)"}
-                  <input
-                    placeholder={isId ? "contoh: https://github.com/student/my-repo atau MySQL + Laravel 11" : "e.g. https://github.com/student/my-repo or MySQL + Laravel 11"}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </label>
+                  <label className="field-label">
+                    {isId
+                      ? "URL repositori atau catatan stack (opsional)"
+                      : "Repository URL or stack notes (optional)"}
+                    <input
+                      placeholder="https://github.com/username/project-repo"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
 
-            {/* Package Selection */}
-            <div className="order-panel">
-              <span className="eyebrow">{isId ? "Langkah 03 / Kapasitas Hosting" : "Step 03 / Hosting Capacity"}</span>
-              <h2 className="order-panel-title">{isId ? "Pilih Paket" : "Select Package"}</h2>
-              <p className="order-panel-desc">{isId ? "Pilih stack teknologi dan alokasi resource." : "Choose the technology stack and resource allocation."}</p>
+              {/* 3. Package Selection */}
+              <div className="order-section">
+                <h2 className="order-section-title">
+                  {isId ? "3. Paket dan kapasitas" : "3. Package and capacity"}
+                </h2>
+                <p className="order-section-desc">
+                  {isId
+                    ? "Pilih stack dan alokasi RAM serta storage yang sesuai."
+                    : "Select the stack and RAM/storage allocation for your container."}
+                </p>
 
-              <div className="admin-form" style={{ marginTop: 0 }}>
-                <label>
-                  {isId ? "Paket Hosting" : "Hosting Package"}
+                <label className="field-label">
+                  {isId ? "Paket hosting" : "Hosting package"}
                   <select
                     value={selectedPackageId}
                     onChange={(e) => setSelectedPackageId(e.target.value)}
                   >
                     {packages.map((pkg) => (
                       <option key={pkg.id} value={pkg.id}>
-                        {pkg.name} — {pkg.resource} (Rp {pkg.monthlyPrice}K{isId ? "/bulan" : "/mo"})
+                        {pkg.name} ({pkg.resource}) - Rp {pkg.monthlyPrice}K
+                        {isId ? "/bln" : "/mo"}
                       </option>
                     ))}
                   </select>
                 </label>
-              </div>
 
-              <div style={{ marginTop: "16px", padding: "16px", background: "#0b0c12", border: "1px solid var(--line)", fontSize: "12px", fontFamily: "var(--font-geist-mono), monospace", color: "var(--muted)" }}>
-                <div>{isId ? "Stack: " : "Stack: "}<strong style={{ color: "var(--foreground)" }}>{selectedPackage.stack}</strong></div>
-                <div style={{ marginTop: "8px" }}>{isId ? "Sumber Daya: " : "Resource: "}<strong style={{ color: "var(--foreground)" }}>{selectedPackage.resource}</strong></div>
-                <div style={{ marginTop: "8px" }}>{isId ? "Biaya Bulanan Dasar: " : "Base Monthly Price: "}<strong style={{ color: "var(--green)" }}>Rp {selectedPackage.monthlyPrice}K {isId ? "/ bulan" : "/ month"}</strong></div>
-              </div>
-            </div>
-
-            {/* Duration Selection */}
-            <div className="order-panel">
-              <span className="eyebrow">{isId ? "Langkah 04 / Durasi Layanan" : "Step 04 / Service Duration"}</span>
-              <h2 className="order-panel-title">{isId ? "Pilih Durasi" : "Choose Duration"}</h2>
-              <p className="order-panel-desc">{isId ? "Pilih berapa bulan project ingin di-hosting." : "Select how many months you want the project hosted."}</p>
-
-              <div className="duration-grid">
-                {[1, 3, 6, 12].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`duration-btn ${durationMonths === m ? "active" : ""}`}
-                    onClick={() => setDurationMonths(m)}
-                  >
-                    <div>{m} {isId ? "Bulan" : (m === 1 ? "Month" : "Months")}</div>
-                    <small>Rp {(selectedPackage.monthlyPrice * m)}K</small>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Payment Method */}
-            <div className="order-panel">
-              <span className="eyebrow">{isId ? "Langkah 05 / Metode Pembayaran" : "Step 05 / Payment Method"}</span>
-              <h2 className="order-panel-title">{isId ? "Metode Pembayaran" : "Payment Method"}</h2>
-              <p className="order-panel-desc">{isId ? "Transfer bank langsung untuk hosting project mahasiswa." : "Direct bank transfer for student project hosting."}</p>
-
-              <div className="payment-box">
-                <div className="payment-box-header">
+                <div className="spec-summary-strip tabular">
                   <div>
-                    <strong style={{ fontSize: "14px" }}>{isId ? "Transfer Bank" : "Bank Transfer"}</strong>
-                    <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>
-                      Bank Jago ({isId ? "Rekening Placeholder" : "Placeholder Account"})
-                    </div>
+                    <span>Stack</span>
+                    <strong>{selectedPackage.stack}</strong>
                   </div>
-                  <span className="payment-tag">{isId ? "Tersedia" : "Available"}</span>
+                  <div>
+                    <span>{isId ? "Kapasitas" : "Capacity"}</span>
+                    <strong>{selectedPackage.resource}</strong>
+                  </div>
+                  <div>
+                    <span>{isId ? "Biaya bulanan" : "Monthly rate"}</span>
+                    <strong>
+                      Rp {selectedPackage.monthlyPrice}K {isId ? "/ bulan" : "/ month"}
+                    </strong>
+                  </div>
                 </div>
+              </div>
 
-                <div className="payment-details-row">
-                  <span>{isId ? "Nama Bank:" : "Bank Name:"}</span>
-                  <strong>Bank Jago ({isId ? "Kode" : "Code"}: 542)</strong>
+              {/* 4. Duration Selection */}
+              <div className="order-section">
+                <h2 className="order-section-title">
+                  {isId ? "4. Durasi layanan" : "4. Service duration"}
+                </h2>
+                <p className="order-section-desc">
+                  {isId
+                    ? "Tentukan berapa bulan project perlu tetap aktif untuk demo dan penilaian."
+                    : "Select how many months your project should stay online for demos and grading."}
+                </p>
+
+                <div
+                  className="segmented duration-segmented tabular"
+                  role="group"
+                  aria-label={isId ? "Pilih durasi layanan" : "Select service duration"}
+                >
+                  {allowedDurations.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={durationMonths === m}
+                      onClick={() => setDurationMonths(m)}
+                    >
+                      <span>
+                        {m} {isId ? "Bulan" : m === 1 ? "Month" : "Months"}
+                      </span>
+                      <small>Rp {selectedPackage.monthlyPrice * m}K</small>
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                <div className="payment-details-row">
-                  <span>{isId ? "No. Rekening:" : "Account Number:"}</span>
-                  <strong style={{ letterSpacing: "1px" }}>1029-3849-5821</strong>
-                </div>
+              {/* 5. Payment Method */}
+              <div className="order-section">
+                <h2 className="order-section-title">
+                  {isId ? "5. Metode pembayaran" : "5. Payment method"}
+                </h2>
+                <p className="order-section-desc">
+                  {isId
+                    ? "Transfer bank langsung setelah pesanan dibuat. Invoice otomatis tersedia untuk dicetak."
+                    : "Direct bank transfer after submitting. A printable invoice is generated automatically."}
+                </p>
 
-                <div className="payment-details-row">
-                  <span>{isId ? "Atas Nama:" : "Account Holder:"}</span>
-                  <strong>Muhammad Sendiko</strong>
+                <div className="bank-details-list tabular">
+                  <div className="bank-row">
+                    <span>{isId ? "Bank tujuan" : "Destination bank"}</span>
+                    <strong>Bank Jago ({isId ? "Kode" : "Code"}: 542)</strong>
+                  </div>
+                  <div className="bank-row">
+                    <span>{isId ? "Nomor rekening" : "Account number"}</span>
+                    <strong>1029-3849-5821</strong>
+                  </div>
+                  <div className="bank-row">
+                    <span>{isId ? "Atas nama" : "Account holder"}</span>
+                    <strong>Muhammad Sendiko</strong>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Sticky Summary Sidebar */}
-          <div className="order-summary-sidebar">
-            <span className="eyebrow">{isId ? "Ringkasan Pesanan" : "Order Summary"}</span>
-            <h3 style={{ fontSize: "18px", margin: "8px 0 4px" }}>{isId ? "Rincian Biaya" : "Cost Breakdown"}</h3>
-            <p style={{ color: "var(--muted)", fontSize: "12px", margin: 0, fontFamily: "var(--font-geist-mono), monospace" }}>
-              {isId ? "Total bulan pertama, tanpa biaya tersembunyi." : "First month total, no hidden fees."}
-            </p>
-
-            <div className="order-summary-rows">
-              <div className="order-summary-row">
-                <span>{isId ? "Paket:" : "Package:"}</span>
-                <strong style={{ color: "var(--foreground)" }}>{selectedPackage.name}</strong>
-              </div>
-
-              <div className="order-summary-row">
-                <span>{isId ? "Alokasi:" : "Allocation:"}</span>
-                <span>{selectedPackage.resource}</span>
-              </div>
-
-              <div className="order-summary-row">
-                <span>{isId ? "Durasi:" : "Duration:"}</span>
-                <span>{durationMonths} {isId ? "Bulan" : (durationMonths === 1 ? "Month" : "Months")}</span>
-              </div>
-
-              <div className="order-summary-row">
-                <span>{isId ? "Biaya Setup Docker:" : "Docker Setup Fee:"}</span>
-                <span>{formatIDR(setupFee)}</span>
-              </div>
-
-              <div className="order-summary-row">
-                <span>{isId ? `Hosting Bulanan (${durationMonths}bln):` : `Monthly Hosting (${durationMonths}mo):`}</span>
-                <span>{formatIDR(monthlyFee)}</span>
-              </div>
-
-              <div className="order-summary-row">
-                <span>{isId ? "DevOps & Health Check (Bln 1):" : "DevOps & Health Check (1st mo):"}</span>
-                <span>{formatIDR(devopsFee)}</span>
-              </div>
-
-              <div className="order-summary-row total">
-                <span>{isId ? "Total Pembayaran:" : "Total Payment:"}</span>
-                <span className="price-val">{formatIDR(totalAmount)}</span>
-              </div>
-            </div>
-
-            {error && (
-              <p className="account-error" role="alert" style={{ margin: "0 0 16px" }}>
-                {error}
+            {/* Sticky Cobalt Cost Breakdown */}
+            <aside className="order-summary">
+              <h2>{isId ? "Rincian biaya" : "Cost breakdown"}</h2>
+              <p className="order-summary-sub">
+                {isId
+                  ? "Total periode awal tanpa biaya tersembunyi."
+                  : "Initial period total with zero hidden fees."}
               </p>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="admin-primary-button"
-              style={{ width: "100%", justifyContent: "center", height: "44px", fontSize: "12px" }}
-            >
-              {submitting
-                ? (isId ? "Memproses Pesanan..." : "Processing Order...")
-                : (isId ? "Konfirmasi & Buat Pesanan" : "Confirm & Place Order")} <span>↗</span>
-            </button>
+              <div className="summary-rows tabular">
+                <div className="summary-row">
+                  <span>{isId ? "Paket" : "Package"}</span>
+                  <strong>{selectedPackage.name}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>{isId ? "Alokasi" : "Allocation"}</span>
+                  <strong>{selectedPackage.resource}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>{isId ? "Durasi" : "Duration"}</span>
+                  <strong>
+                    {durationMonths}{" "}
+                    {isId ? "bulan" : durationMonths === 1 ? "month" : "months"}
+                  </strong>
+                </div>
+                <div className="summary-row">
+                  <span>{isId ? "Setup Docker" : "Docker setup"}</span>
+                  <strong>{formatIDR(setupFee)}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>
+                    {isId
+                      ? `Hosting (${durationMonths} bln)`
+                      : `Hosting (${durationMonths} mo)`}
+                  </span>
+                  <strong>{formatIDR(monthlyFee)}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>{isId ? "DevOps awal" : "Initial DevOps"}</span>
+                  <strong>{formatIDR(devopsFee)}</strong>
+                </div>
+                <div className="summary-row total">
+                  <span>{isId ? "Total bayar" : "Total due"}</span>
+                  <span>{formatIDR(totalAmount)}</span>
+                </div>
+              </div>
 
-            <p style={{ color: "var(--muted)", fontSize: "12px", marginTop: "16px", fontFamily: "var(--font-geist-mono), monospace", lineHeight: 1.5 }}>
-              {isId
-                ? "Termasuk subdomain custom, sertifikat SSL, 1 database container & monitoring deployment."
-                : "Includes custom subdomain, SSL certificate, 1 database container & deployment monitoring."}
-            </p>
-          </div>
-        </form>
-      </main>
+              {error && (
+                <p className="alert-error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-primary"
+                style={{ width: "100%" }}
+              >
+                {submitting
+                  ? isId
+                    ? "Memproses pesanan..."
+                    : "Processing order..."
+                  : isId
+                    ? "Konfirmasi dan buat pesanan"
+                    : "Confirm and place order"}{" "}
+                <span aria-hidden="true">↗</span>
+              </button>
+
+              <p className="summary-note">
+                {isId
+                  ? "Sudah termasuk subdomain custom, sertifikat SSL, satu container database, dan pemantauan dasar."
+                  : "Includes custom subdomain, SSL certificate, one database container, and basic health monitoring."}
+              </p>
+            </aside>
+          </form>
+        </main>
+      )}
     </div>
   );
 }
 
 function OrderPageFallback() {
-  const [isId, setIsId] = useState(true);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("sendiko_lang");
-    if (saved === "en") setIsId(false);
-  }, []);
-
   return (
-    <div className="account-wrapper" style={{ justifyContent: "center", alignItems: "center" }}>
-      <p className="eyebrow" style={{ color: "var(--muted)" }}>
-        {isId ? "Memuat formulir pesanan..." : "Loading order form..."}
-      </p>
+    <div className="app-shell" style={{ justifyContent: "center", alignItems: "center" }}>
+      <p style={{ color: "var(--muted)" }}>Memuat formulir pesanan...</p>
     </div>
   );
 }

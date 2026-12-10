@@ -1,31 +1,17 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "../../../lib/use-language";
 
 export default function CustomerLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [language, setLanguage] = useState<"id" | "en">("id");
-  const isId = language === "id";
+  const { isId, setLanguage: switchLanguage } = useLanguage();
   const router = useRouter();
-
-  useEffect(() => {
-    const saved = localStorage.getItem("sendiko_lang") as "id" | "en" | null;
-    if (saved && (saved === "id" || saved === "en")) {
-      setLanguage(saved);
-    }
-  }, []);
-
-  function switchLanguage(lang: "id" | "en") {
-    setLanguage(lang);
-    try {
-      localStorage.setItem("sendiko_lang", lang);
-    } catch {}
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +28,12 @@ export default function CustomerLoginPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error || (isId ? "Alamat email atau kata sandi tidak valid." : "Invalid email or password."));
+        setError(
+          data.error ||
+            (isId
+              ? "Alamat email atau kata sandi tidak valid."
+              : "Invalid email or password."),
+        );
         return;
       }
 
@@ -50,37 +41,50 @@ export default function CustomerLoginPage() {
       router.refresh();
     } catch (requestError) {
       console.error(requestError);
-      setError(isId ? "Tidak dapat terhubung ke server. Silakan coba lagi." : "Unable to reach the server. Please try again.");
+      setError(
+        isId
+          ? "Tidak dapat terhubung ke server. Silakan coba lagi."
+          : "Unable to reach the server. Please try again.",
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
   return (
-    <main className="login-shell">
-      <section className="login-card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "40px" }}>
+    <main className="auth-shell blueprint-grid">
+      <section className="auth-card">
+        <div className="auth-top">
           <Link className="brand" href="/">
-            <span className="brand-mark">SSH</span>
-            <span className="brand-name">Sendiko Service Hosting</span>
+            <span className="brand-mark" aria-hidden="true">
+              <span className="brand-mark-dot" />
+            </span>
+            <span>Sendiko Hosting</span>
           </Link>
-          <div className="language-switcher" aria-label="Pilih bahasa / Choose language">
-            <button className={isId ? "active" : ""} onClick={() => switchLanguage("id")} type="button">ID</button>
-            <button className={!isId ? "active" : ""} onClick={() => switchLanguage("en")} type="button">EN</button>
+          <div
+            className="segmented segmented-compact"
+            role="group"
+            aria-label={isId ? "Pilih bahasa" : "Choose language"}
+          >
+            <button type="button" aria-pressed={isId} onClick={() => switchLanguage("id")}>
+              ID
+            </button>
+            <button type="button" aria-pressed={!isId} onClick={() => switchLanguage("en")}>
+              EN
+            </button>
           </div>
         </div>
 
-        <p className="eyebrow">{isId ? "portal customer / masuk" : "customer portal / sign in"}</p>
-        <h1>{isId ? "Selamat datang kembali." : "Welcome back."}</h1>
-        <p className="login-copy">
+        <h1>{isId ? "Masuk ke akun" : "Sign in"}</h1>
+        <p className="auth-copy">
           {isId
-            ? "Masuk untuk mengelola detail akun dan melihat status hosting project-mu."
-            : "Sign in to manage your account details and view your hosted services."}
+            ? "Kelola profil akun, status hosting, pesanan, dan invoice project kamu."
+            : "Manage your profile, active deployments, orders, and invoices."}
         </p>
 
-        <form className="admin-form login-form" onSubmit={submit}>
-          <label>
-            {isId ? "alamat email" : "email address"}
+        <form className="field-grid" onSubmit={submit}>
+          <label className="field-label">
+            {isId ? "Alamat email" : "Email address"}
             <input
               autoComplete="email"
               placeholder="you@student.ac.id"
@@ -90,8 +94,8 @@ export default function CustomerLoginPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <label>
-            {isId ? "kata sandi" : "password"}
+          <label className="field-label">
+            {isId ? "Kata sandi" : "Password"}
             <input
               autoComplete="current-password"
               placeholder="••••••••"
@@ -102,21 +106,30 @@ export default function CustomerLoginPage() {
             />
           </label>
 
-          {error && <p className="login-error" role="alert">{error}</p>}
+          {error && (
+            <p className="alert-error" role="alert" style={{ marginBottom: 0 }}>
+              {error}
+            </p>
+          )}
 
-          <button className="admin-primary-button" disabled={isLoading} type="submit">
+          <button className="btn-primary" disabled={isLoading} type="submit" style={{ width: "100%" }}>
             {isLoading
-              ? (isId ? "sedang masuk..." : "signing in...")
-              : (isId ? "masuk" : "sign in")} <span>↗</span>
+              ? isId
+                ? "Sedang masuk..."
+                : "Signing in..."
+              : isId
+                ? "Masuk"
+                : "Sign in"}{" "}
+            <span aria-hidden="true">↗</span>
           </button>
         </form>
 
-        <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", fontSize: "12px", fontFamily: "var(--font-geist-mono), monospace" }}>
-          <Link href="/account/register" style={{ color: "var(--indigo)" }}>
-            {isId ? "Belum punya akun? Daftar ↗" : "Need an account? Sign up ↗"}
+        <div className="auth-footer">
+          <Link href="/account/register" className="inline-link">
+            {isId ? "Belum punya akun? Daftar" : "Need an account? Sign up"}
           </Link>
           <Link href="/" style={{ color: "var(--muted)" }}>
-            {isId ? "← Beranda" : "← Home"}
+            {isId ? "Kembali ke beranda" : "Back to home"}
           </Link>
         </div>
       </section>
